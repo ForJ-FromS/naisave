@@ -23,7 +23,10 @@ main{max-width:1120px;margin:0 auto;padding:20px 16px 72px;display:grid;gap:18px
 .btn.sm{font-size:12.5px;padding:3px 10px;border-radius:8px;color:var(--accent-ink)}
 .btn.ok{background:#2f7d5b;border-color:#2f7d5b;color:#fff}
 .btn:disabled{opacity:.4;cursor:default}
-select.cat{font:inherit;font-size:12.5px;font-weight:600;color:var(--accent-ink);border:1px solid var(--line);border-radius:8px;background:#fff;padding:3px 6px;max-width:150px}
+.catbox summary{list-style:none;cursor:pointer;display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.catbox summary::-webkit-details-marker{display:none}
+.catbox[open]{flex-basis:100%;order:9}
+.catmenu{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
 .seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .cats{margin:0 0 8px;padding:0;list-style:none;display:grid;gap:6px}
 .cats li{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
@@ -110,7 +113,7 @@ const CFG = window.FIREBASE_CONFIG || null;
 const FB = "https://www.gstatic.com/firebasejs/10.14.1/";
 const COLORS = ["#35639f", "#0c6b63", "#7a4fa3", "#b3475a", "#a8632a", "#3a3f48"];
 const LAYOUTS = [["A", "카드"], ["B", "갤러리"], ["C", "표"]];
-const S = { items: [], layout: "A", color: COLORS[0], dedupe: true, cats: [], groupBy: "ver", tab: null, canEdit: false, pageId: null, editKey: null, sel: null, open: {}, opts: false, fresh: false, view: "load", busy: "", err: "" };
+const S = { items: [], layout: "A", color: COLORS[0], dedupe: true, cats: [], groupBy: "ver", tab: null, lock: null, catOpen: null, vis: [], tabKeys: [], canEdit: false, pageId: null, editKey: null, sel: null, open: {}, opts: false, fresh: false, view: "load", busy: "", err: "" };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rand = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
@@ -231,21 +234,29 @@ const store = CFG ? remote : local;
 const verNum = (v) => parseFloat(v.replace(/[^\d.]/g, "")) || 0;
 const UNCAT = "미분류";
 const ord = (it) => it.order ?? it.created ?? 0;
-const catOf = (it) => (S.cats.includes(it.cat) ? it.cat : "");
-/* 묶는 기준: 카테고리(사용자가 정한 순서) 또는 모델 버전. 묶음 안에서는 사용자가 정한 순서 */
-function groups() {
-  const byCat = S.groupBy === "cat", m = new Map();
-  [...S.items].sort((a, b) => ord(a) - ord(b)).forEach((it) => { const k = byCat ? catOf(it) : it.ver; if (!m.has(k)) m.set(k, []); m.get(k).push(it); });
-  if (byCat) S.cats.forEach((c) => m.has(c) || m.set(c, []));
-  const keys = byCat ? [...S.cats, ""].filter((k) => m.has(k)) : [...m.keys()].sort((a, b) => verNum(b) - verNum(a));
-  let n = 0; return keys.map((k) => ({ key: k, title: byCat ? k || UNCAT : m.get(k)[0].model.replace(/\s+[0-9A-F]{8}$/i, ""), items: m.get(k).map((it, i, a) => ({ ...it, no: String(++n).padStart(2, "0"), first: i === 0, last: i === a.length - 1 })) }));
+const ALL = "\u0000all";
+const rawCats = (it) => (Array.isArray(it.cats) ? it.cats : it.cat ? [it.cat] : []);
+const catsOf = (it) => rawCats(it).filter((c) => S.cats.includes(c));
+const numbered = () => [...S.items].sort((a, b) => ord(a) - ord(b)).map((it, i) => ({ ...it, no: String(i + 1).padStart(2, "0") }));
+/* kind: "cat"(카테고리별, 한 이미지가 여러 카테고리에 들어갈 수 있음) | "ver"(모델 버전별) | "all"(한 묶음). 묶음 안에서는 사용자가 정한 순서 */
+function groups(kind) {
+  const list = numbered(), m = new Map(), mk = (key, title, items) => ({ key, title, items: items.map((it, i, a) => ({ ...it, first: i === 0, last: i === a.length - 1 })) });
+  const put = (k, it) => { if (!m.has(k)) m.set(k, []); m.get(k).push(it); };
+  if (kind === "all") return [mk(ALL, "전체", list)];
+  if (kind === "cat") {
+    S.cats.forEach((c) => m.set(c, []));
+    list.forEach((it) => { const cs = catsOf(it); if (cs.length) cs.forEach((c) => put(c, it)); else put("", it); });
+    return [...m.keys()].map((k) => mk(k, k || UNCAT, m.get(k)));
+  }
+  list.forEach((it) => put(it.ver, it));
+  return [...m.keys()].sort((a, b) => verNum(b) - verNum(a)).map((k) => mk(k, m.get(k)[0].model.replace(/\s+[0-9A-F]{8}$/i, ""), m.get(k)));
 }
 const specs = (it) => [["모델", it.model], ["크기", it.w + "×" + it.h], ["Steps", it.steps], ["Scale", it.scale], ["CFG Rescale", it.rescale], ["Sampler", it.sampler + (it.sched ? " · " + it.sched : "")]];
 const specHtml = (it) => '<dl class="specs">' + specs(it).map(([k, v]) => "<div><dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd></div>").join("") + "</dl>";
 const cp = (id, what, label) => '<button type="button" class="btn sm" data-act="copy" data-id="' + esc(id) + '" data-what="' + what + '">' + label + "</button>";
 const blk = (it, what, title) => '<section class="blk"><div class="bh"><h3>' + title + "</h3>" + cp(it.id, what, "복사") + "</div><pre>" + esc(it[what]) + "</pre></section>";
 const mv = (it, d) => '<button type="button" class="btn sm" data-act="move" data-d="' + d + '" data-id="' + esc(it.id) + '" aria-label="' + it.no + "번 " + (d < 0 ? "앞으로" : "뒤로") + ' 옮기기"' + ((d < 0 ? it.first : it.last) ? " disabled" : "") + ">" + (d < 0 ? "↑" : "↓") + "</button>";
-const catSel = (it) => '<select class="cat" data-id="' + esc(it.id) + '" aria-label="' + it.no + '번 카테고리"><option value="">' + UNCAT + "</option>" + S.cats.map((c, i) => '<option value="' + i + '"' + (catOf(it) === c ? " selected" : "") + ">" + esc(c) + "</option>").join("") + '<option value="new">새 카테고리…</option></select>';
+const catSel = (it) => { const cs = catsOf(it); return '<details class="catbox" data-id="' + esc(it.id) + '"' + (S.catOpen === String(it.id) ? " open" : "") + '><summary class="btn sm" aria-label="' + it.no + '번 카테고리">' + (cs.length ? esc(cs.join(", ")) : "카테고리") + ' ▾</summary><div class="catmenu">' + S.cats.map((c, i) => '<label class="chk"><input type="checkbox" class="catChk" data-id="' + esc(it.id) + '" data-i="' + i + '"' + (cs.includes(c) ? " checked" : "") + "> " + esc(c) + "</label>").join("") + '<button type="button" class="btn sm" data-act="catNew" data-id="' + esc(it.id) + '">새 카테고리…</button></div></details>'; };
 const delBtn = (it) => '<button type="button" class="btn sm" data-act="del" data-id="' + esc(it.id) + '">삭제</button>';
 const ttl = (it) => (it.title ? '<strong class="ttl">' + esc(it.title) + "</strong>" : "");
 const edit = (it) => (S.canEdit ? '<button type="button" class="btn sm" data-act="title" data-id="' + esc(it.id) + '">' + (it.title ? "제목 수정" : "제목 붙이기") + "</button>" + catSel(it) + mv(it, -1) + mv(it, 1) + delBtn(it) : "");
@@ -268,7 +279,7 @@ function viewC(gs) {
 function optsHtml() {
   return '<div class="opts" id="opts"><div><h3>보기 방식</h3><div class="seg">' + LAYOUTS.map(([k, n]) => '<button type="button" class="btn" data-act="layout" data-v="' + k + '" aria-pressed="' + (S.layout === k) + '">' + n + "</button>").join("") + '</div></div><div><h3>묶는 기준</h3><div class="seg two">' + [["cat", "카테고리"], ["ver", "모델 버전"]].map(([k, n]) => '<button type="button" class="btn" data-act="group" data-v="' + k + '" aria-pressed="' + (S.groupBy === k) + '">' + n + "</button>").join("") + '</div></div><div><h3>카테고리</h3>' + (S.cats.length ? '<ul class="cats">' + S.cats.map((c, i) => "<li><span>" + esc(c) + '</span><button type="button" class="btn sm" data-act="catMove" data-d="-1" data-i="' + i + '" aria-label="' + esc(c) + ' 위로"' + (i === 0 ? " disabled" : "") + '>↑</button><button type="button" class="btn sm" data-act="catMove" data-d="1" data-i="' + i + '" aria-label="' + esc(c) + ' 아래로"' + (i === S.cats.length - 1 ? " disabled" : "") + '>↓</button><button type="button" class="btn sm" data-act="catRen" data-i="' + i + '">이름</button><button type="button" class="btn sm" data-act="catDel" data-i="' + i + '">삭제</button></li>').join("") + "</ul>" : "") + '<button type="button" class="btn sm" data-act="catAdd">카테고리 추가</button></div><div><h3>테마 색</h3><div class="sw">' + COLORS.map((c) => '<button type="button" data-act="color" data-v="' + c + '" aria-pressed="' + (S.color === c) + '" aria-label="테마 색 ' + c + '" style="background:' + c + '"></button>').join("") + '<input type="color" id="colorPick" value="' + esc(S.color) + '" aria-label="테마 색 직접 고르기"></div></div><label class="chk" for="dedupe"><input type="checkbox" id="dedupe"' + (S.dedupe ? " checked" : "") + "> 설정값이 겹치는 이미지는 올릴 때 제외</label></div>";
 }
-const links = () => { const base = location.origin + location.pathname + "?p=" + S.pageId; return { view: base, edit: base + "#k=" + S.editKey }; };
+const links = () => { const base = location.origin + location.pathname + "?p=" + S.pageId; const c = (n) => base + "&c=" + encodeURIComponent(n); return { view: S.lock && !S.canEdit ? c(S.lock) : base, edit: base + "#k=" + S.editKey, cat: c(S.tab) }; };
 function render() {
   applyTheme();
   const app = $("#app");
@@ -279,24 +290,30 @@ function render() {
     app.innerHTML = '<header class="top"><h1>NAI 설정값 백업</h1></header><div class="land"><h2>NovelAI 이미지의 설정값을 한 페이지에 모아 둡니다</h2><p>메타데이터가 남아 있는 PNG를 올리면 모델, 크기, 스텝, 스케일, 리스케일, 샘플러, 프롬프트가 자동으로 정리됩니다. 로그인 없이 내 페이지를 만들고 링크로 다시 들어옵니다.</p><button type="button" class="btn pri" data-act="create">내 페이지 만들기</button>' + (S.busy ? '<p class="note">' + esc(S.busy) + "</p>" : "") + (mine.length ? "<p>이 브라우저에서 만든 페이지</p><ul>" + mine.map((m) => '<li><a href="?p=' + esc(m.id) + "#k=" + esc(m.key) + '">' + esc(m.id) + "</a></li>").join("") + "</ul>" : "") + "</div>";
     return;
   }
-  const ALL = "\u0000all", tabbed = S.groupBy === "cat" && S.cats.length > 0, has = S.items.length > 0;
-  let gs = groups(), tabs = "";
-  if (tabbed) {
-    if (S.tab !== ALL && !gs.some((g) => g.key === S.tab)) S.tab = gs[0].key;
-    tabs = '<nav class="tabs" aria-label="카테고리">' + gs.map((g, i) => '<button type="button" class="btn" data-act="tab" data-i="' + i + '" aria-pressed="' + (S.tab === g.key) + '">' + esc(g.title) + "<span>" + g.items.length + "</span></button>").join("") + '<button type="button" class="btn" data-act="tab" data-i="-1" aria-pressed="' + (S.tab === ALL) + '">전체<span>' + S.items.length + "</span></button></nav>";
-    if (S.tab !== ALL) gs = gs.filter((g) => g.key === S.tab);
-  }
+  const lock = !S.canEdit && S.lock != null ? S.lock : null, tabbed = lock == null && S.groupBy === "cat" && S.cats.length > 0, has = S.items.length > 0;
+  let gs, tabs = "";
+  if (lock != null) gs = groups("cat").filter((g) => g.key === lock && S.cats.includes(lock));
+  else if (tabbed) {
+    const tl = groups("cat");
+    if (S.tab !== ALL && !tl.some((g) => g.key === S.tab)) S.tab = tl[0].key;
+    S.tabKeys = tl.map((g) => g.key);
+    tabs = '<nav class="tabs" aria-label="카테고리">' + tl.map((g, i) => '<button type="button" class="btn" data-act="tab" data-i="' + i + '" aria-pressed="' + (S.tab === g.key) + '">' + esc(g.title) + "<span>" + g.items.length + "</span></button>").join("") + '<button type="button" class="btn" data-act="tab" data-i="-1" aria-pressed="' + (S.tab === ALL) + '">전체<span>' + S.items.length + "</span></button></nav>";
+    gs = S.tab === ALL ? groups("all") : tl.filter((g) => g.key === S.tab);
+  } else gs = groups(S.groupBy === "cat" ? "all" : "ver");
+  S.vis = gs;
   gs = gs.filter((g) => g.items.length);
   let h = '<header class="top"><h1>NAI 설정값 백업</h1><div class="acts">';
   if (CFG) h += '<button type="button" class="btn" data-act="link" data-v="view">보기 링크 복사</button>' + (S.canEdit ? '<button type="button" class="btn" data-act="link" data-v="edit">편집 링크 복사</button>' : "");
+  if (CFG && tabbed && S.cats.includes(S.tab)) tabs += '<div class="row"><button type="button" class="btn sm" data-act="link" data-v="cat">‘' + esc(S.tab) + "’만 보는 링크 복사</button></div>";
   if (S.canEdit) h += '<button type="button" class="btn" data-act="opts" aria-expanded="' + S.opts + '">옵션</button><button type="button" class="btn pri" data-act="pick">PNG 올리기</button>' + (S.opts ? optsHtml() : "");
   h += "</div></header>";
   if (!CFG) h += '<p class="note">이 브라우저에만 저장됩니다. 다른 기기에서는 보이지 않습니다.</p>';
   if (CFG && S.fresh) { const l = links(); h += '<div class="links"><strong>페이지가 만들어졌습니다. 편집 링크는 다시 찾을 수 없으니 지금 저장해 두세요.</strong><div class="row"><span style="width:64px">편집용</span><code>' + esc(l.edit) + '</code></div><div class="row"><span style="width:64px">보기용</span><code>' + esc(l.view) + "</code></div></div>"; }
-  if (CFG && !S.canEdit) h += '<p class="note">보기 전용 링크로 열었습니다.</p>';
+  if (CFG && !S.canEdit) h += '<p class="note">' + (lock != null ? "‘" + esc(lock) + "’ 카테고리만 보는 링크로 열었습니다." : "보기 전용 링크로 열었습니다.") + "</p>";
   if (S.canEdit) h += '<div class="drop' + (has ? " slim" : "") + '" data-act="pick" role="button" tabindex="0"><strong>여기를 눌러 PNG를 고르거나 끌어다 놓으세요</strong><span class="note">메타데이터가 남아 있는 NovelAI 이미지만 정리됩니다.</span>' + (S.busy ? '<span class="note">' + esc(S.busy) + "</span>" : "") + "</div>";
   h += tabs;
-  if (has && !gs.length) h += '<p class="note">이 카테고리에는 아직 이미지가 없습니다.' + (S.canEdit ? " 여기서 PNG를 올리면 이 카테고리로 들어갑니다." : "") + "</p>";
+  if (lock != null && !S.cats.includes(lock)) h += '<p class="note">이 카테고리는 이름이 바뀌었거나 없어졌습니다. 링크를 준 사람에게 새 링크를 받아 주세요.</p>';
+  else if ((has || lock != null) && !gs.length) h += '<p class="note">이 카테고리에는 아직 이미지가 없습니다.' + (S.canEdit ? " 여기서 PNG를 올리면 이 카테고리로 들어갑니다." : "") + "</p>";
   else if (has) h += S.layout === "B" ? viewB(gs) : S.layout === "C" ? viewC(gs) : viewA(gs);
   else if (!S.canEdit) h += '<p class="note">아직 올라온 이미지가 없습니다.</p>';
   app.innerHTML = h;
@@ -315,16 +332,14 @@ function askCat(cur) {
   if (name !== cur && (S.cats.includes(name) || name === UNCAT)) { toast("이미 있는 이름입니다."); return null; }
   return name;
 }
-async function setCat(id, v) {
+async function setCats(id, fn, isNew) {
   const it = raw(id); if (!it) return;
-  let name = "";
-  if (v === "new") { name = askCat(""); if (!name) return render(); S.cats.push(name); }
-  else if (v !== "") name = S.cats[+v] || "";
-  if (name && S.groupBy !== "cat") { S.groupBy = "cat"; toast("카테고리별로 묶어서 보여 줍니다. 옵션에서 바꿀 수 있습니다."); }
-  await patchItem(it, { cat: name }); render(); saveSettings();
+  const next = S.cats.filter((c) => fn(catsOf(it)).includes(c));
+  if (next.length && S.groupBy !== "cat") { S.groupBy = "cat"; toast("카테고리별로 묶어서 보여 줍니다. 옵션에서 바꿀 수 있습니다."); }
+  await patchItem(it, { cats: next, cat: "" }); render(); saveSettings();
 }
 async function moveItem(id, d) {
-  const g = groups().find((x) => x.items.some((i) => String(i.id) === String(id))); if (!g) return;
+  const g = S.vis.find((x) => x.items.some((i) => String(i.id) === String(id))); if (!g) return;
   const i = g.items.findIndex((x) => String(x.id) === String(id)), a = raw(id), b = g.items[i + d] && raw(g.items[i + d].id); if (!a || !b) return;
   let oa = ord(b), ob = ord(a); if (oa === ob) oa += d * 0.5;
   await Promise.all([patchItem(a, { order: oa }), patchItem(b, { order: ob })]); render();
@@ -340,7 +355,7 @@ async function handleFiles(files) {
       if (r.why === "png") { notPng++; continue; }
       if (r.why === "meta") { noMeta++; continue; }
       if (S.dedupe && isDup(r.item, S.items)) { dup++; continue; }
-      if (S.groupBy === "cat" && S.cats.includes(S.tab)) r.item.cat = S.tab;
+      if (S.groupBy === "cat" && S.cats.includes(S.tab)) r.item.cats = [S.tab];
       r.item.id = await store.add(r.item); S.items.push(r.item); added++;
     } catch (e) { fail++; }
   }
@@ -353,10 +368,12 @@ async function copy(btn, text) {
   try { await navigator.clipboard.writeText(text); done(true); }
   catch (e) { try { const a = document.createElement("textarea"); a.value = text; a.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(a); a.select(); const ok = document.execCommand("copy"); a.remove(); done(ok); } catch (x) { done(false); } }
 }
+document.addEventListener("toggle", (e) => { if (!e.target.matches || !e.target.matches("details.catbox")) return; const id = e.target.dataset.id; if (e.target.open) S.catOpen = id; else if (S.catOpen === id) S.catOpen = null; }, true);
 document.addEventListener("click", async (e) => {
+  if (S.catOpen != null && !e.target.closest("details.catbox")) { S.catOpen = null; document.querySelectorAll("details.catbox[open]").forEach((d) => (d.open = false)); }
   const b = e.target.closest("[data-act]");
   if (!b) { if (S.opts && !e.target.closest("#opts")) { S.opts = false; render(); } return; }
-  const act = b.dataset.act, id = b.dataset.id, it = id != null ? groups().flatMap((g) => g.items).find((i) => String(i.id) === id) : null;
+  const act = b.dataset.act, id = b.dataset.id, it = id != null ? numbered().find((i) => String(i.id) === id) : null;
   if (act === "copy" && it) { e.stopPropagation(); const w = b.dataset.what; return copy(b, w === "all" ? (it.title ? it.title + "\n\n" : "") + specs(it).map(([k, v]) => k + ": " + v).join("\n") + "\n\n[긍정 프롬프트]\n" + it.prompt + "\n\n[네거티브 프롬프트]\n" + it.uc : it[w]); }
   if (act === "link") { const l = links(); return copy(b, l[b.dataset.v]); }
   if (act === "pick") return $("#file").click();
@@ -364,13 +381,14 @@ document.addEventListener("click", async (e) => {
   if (act === "layout") { S.layout = b.dataset.v; render(); return saveSettings(); }
   if (act === "color") { S.color = b.dataset.v; render(); return saveSettings(); }
   if (act === "title" && it) { e.stopPropagation(); const v = prompt("제목 (비우면 지워집니다)", it.title || ""); if (v == null) return; await patchItem(raw(id), { title: v.trim().slice(0, 60) }); return render(); }
-  if (act === "tab") { const i = +b.dataset.i; S.tab = i < 0 ? "\u0000all" : (groups()[i] || {}).key; S.sel = null; render(); const f = document.querySelector('.tabs [aria-pressed="true"]'); if (f) f.focus(); return; }
+  if (act === "tab") { const i = +b.dataset.i; S.tab = i < 0 ? ALL : S.tabKeys[i]; S.sel = null; render(); const f = document.querySelector('.tabs [aria-pressed="true"]'); if (f) f.focus(); return; }
   if (act === "group") { S.groupBy = b.dataset.v; render(); return saveSettings(); }
   if (act === "move" && it) { e.stopPropagation(); return moveItem(id, +b.dataset.d); }
+  if (act === "catNew") { const n = askCat(""); if (!n) return; S.cats.push(n); return setCats(id, (cs) => [...cs, n]); }
   if (act === "catAdd") { const n = askCat(""); if (!n) return; S.cats.push(n); render(); return saveSettings(); }
   if (act === "catMove") { const i = +b.dataset.i, j = i + +b.dataset.d; if (j < 0 || j >= S.cats.length) return; [S.cats[i], S.cats[j]] = [S.cats[j], S.cats[i]]; render(); return saveSettings(); }
-  if (act === "catRen") { const i = +b.dataset.i, old = S.cats[i], n = askCat(old); if (!n || n === old) return; S.cats[i] = n; await Promise.all(S.items.filter((x) => x.cat === old).map((x) => patchItem(x, { cat: n }))); render(); return saveSettings(); }
-  if (act === "catDel") { const i = +b.dataset.i, old = S.cats[i]; if (!confirm('"' + old + '" 카테고리를 지울까요? 안에 있던 이미지는 지워지지 않고 ' + UNCAT + "로 옮겨집니다.")) return; S.cats.splice(i, 1); await Promise.all(S.items.filter((x) => x.cat === old).map((x) => patchItem(x, { cat: "" }))); render(); return saveSettings(); }
+  if (act === "catRen") { const i = +b.dataset.i, old = S.cats[i], n = askCat(old); if (!n || n === old) return; S.cats[i] = n; if (S.tab === old) S.tab = n; await Promise.all(S.items.filter((x) => rawCats(x).includes(old)).map((x) => patchItem(x, { cats: rawCats(x).map((c) => (c === old ? n : c)), cat: "" }))); render(); return saveSettings(); }
+  if (act === "catDel") { const i = +b.dataset.i, old = S.cats[i]; if (!confirm('"' + old + '" 카테고리를 지울까요? 안에 있던 이미지는 지워지지 않고 ' + UNCAT + "로 옮겨집니다.")) return; S.cats.splice(i, 1); await Promise.all(S.items.filter((x) => rawCats(x).includes(old)).map((x) => patchItem(x, { cats: rawCats(x).filter((c) => c !== old), cat: "" }))); render(); return saveSettings(); }
   if (act === "sel") { S.sel = id; return render(); }
   if (act === "toggle") { if (e.target.closest("[data-act=copy]")) return; S.open[id] = !S.open[id]; return render(); }
   if (act === "del" && it) {
@@ -386,7 +404,7 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("change", (e) => {
   if (e.target.id === "file") { const f = [...e.target.files]; e.target.value = ""; handleFiles(f); }
-  if (e.target.matches("select.cat")) setCat(e.target.dataset.id, e.target.value);
+  if (e.target.matches(".catChk")) { const n = S.cats[+e.target.dataset.i], on = e.target.checked; setCats(e.target.dataset.id, (cs) => (on ? [...cs, n] : cs.filter((c) => c !== n))); }
   if (e.target.id === "dedupe") { S.dedupe = e.target.checked; saveSettings(); }
   if (e.target.id === "colorPick") { S.color = e.target.value; render(); saveSettings(); }
 });
@@ -406,7 +424,7 @@ async function openPage() {
   try {
     if (!CFG) return await openPage();
     await remote.init();
-    S.pageId = new URLSearchParams(location.search).get("p"); S.editKey = (location.hash.match(/k=([a-z0-9]+)/) || [])[1] || null;
+    S.pageId = new URLSearchParams(location.search).get("p"); S.editKey = (location.hash.match(/k=([a-z0-9]+)/) || [])[1] || null; S.lock = new URLSearchParams(location.search).get("c");
     if (!S.pageId) { S.view = "land"; return render(); }
     await openPage();
   } catch (e) { S.view = "error"; S.err = e && e.message === "nopage" ? "없는 페이지입니다. 링크를 다시 확인해 주세요." : "불러오지 못했습니다. 잠시 후 다시 시도해 주세요."; render(); }

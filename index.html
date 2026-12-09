@@ -43,7 +43,7 @@ h1,h2,h3{letter-spacing:-.025em}
 .top{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 12px;margin:0 -20px;padding:12px 20px;background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(14px);backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--line)}
 .top h1{margin:0;font-size:17px;font-weight:600;display:flex;align-items:center;gap:9px}
 .mark{width:18px;height:18px;border-radius:6px;background:var(--accent);box-shadow:inset 0 0 0 4px var(--accent),inset 0 0 0 6px var(--on-accent)}
-.acts{display:flex;flex-wrap:wrap;gap:6px;position:relative}
+.acts{display:flex;flex-wrap:wrap;gap:6px;position:relative;margin-left:auto;justify-content:flex-end}
 
 /* 옵션 */
 .opts{position:absolute;right:0;top:calc(100% + 10px);z-index:7;width:min(340px,calc(100vw - 40px));background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 24px 60px -20px rgba(0,0,0,.25);padding:18px;display:grid;gap:18px;animation:pop .18s var(--ease)}
@@ -59,6 +59,12 @@ h1,h2,h3{letter-spacing:-.025em}
 .sw button:active{transform:scale(.88)}
 .sw button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
 .sw input{width:34px;height:28px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.btn.ic{width:38px;height:38px;padding:0;border-radius:50%;font-weight:600;font-size:15px}
+.help{width:min(400px,calc(100vw - 32px));max-height:min(72vh,640px);overflow-y:auto;gap:16px;overscroll-behavior:contain}
+.help h3{color:var(--ink);font-size:14px;font-weight:600;margin:0 0 6px}
+.help ul{margin:0;padding-left:18px;display:grid;gap:5px;font-size:13.5px;line-height:1.55;color:var(--sub)}
+.help b{color:var(--ink);font-weight:600}
+.help a{color:var(--ink)}
 .chk{display:flex;gap:8px;align-items:center;font-size:13.5px}
 .chk input{accent-color:var(--accent);width:16px;height:16px;margin:0}
 .cats{margin:0 0 10px;padding:0;list-style:none;display:grid;gap:6px}
@@ -156,7 +162,10 @@ td.x{white-space:normal;background:var(--soft);padding:16px}
 .links code{font:12.5px var(--mono);overflow-wrap:anywhere;background:var(--soft);border-radius:10px;padding:7px 11px;flex:1;min-width:0}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:13.5px;font-weight:500;padding:11px 18px;border-radius:999px;max-width:calc(100vw - 32px);z-index:9;box-shadow:0 12px 30px -10px rgba(0,0,0,.4);animation:rise .22s var(--ease)}
 @keyframes rise{from{opacity:0;transform:translate(-50%,8px)}}
-@media (max-width:720px){main{padding:0 16px 80px;gap:18px}.top{position:static;margin:0 -16px;padding:12px 16px}.card,.xw{grid-template-columns:minmax(0,1fr)}.card>img{max-height:340px;object-fit:contain}.specs{grid-template-columns:repeat(2,minmax(0,1fr))}main.tabbed .tabs{margin-bottom:-4px}.card{gap:14px}.card .body{padding:0 2px 4px}.xw img{max-width:340px}.panel{position:static;max-width:none}.sec{font-size:24px}.grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}#toast{border-radius:16px;text-align:center}}
+/* 폰: 옵션·가이드 창은 화면 아래에서 올라오는 시트로 */
+@media (max-width:720px){.opts{position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto;max-height:76vh;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 0 0 100vmax rgba(0,0,0,.28),0 24px 60px -20px rgba(0,0,0,.4);animation:sheet .22s var(--ease)}}
+@keyframes sheet{from{opacity:0;transform:translateY(16px)}}
+@media (max-width:720px){main{padding:0 16px 80px;gap:18px}.top{position:static;margin:0 -16px;padding:12px 16px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}.card,.xw{grid-template-columns:minmax(0,1fr)}.card>img{max-height:340px;object-fit:contain}.specs{grid-template-columns:repeat(2,minmax(0,1fr))}main.tabbed .tabs{margin-bottom:-4px}.card{gap:14px}.card .body{padding:0 2px 4px}.xw img{max-width:340px}.panel{position:static;max-width:none}.sec{font-size:24px}.grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}#toast{border-radius:16px;text-align:center}}
 
 /* 손가락으로 누르는 기기: 작은 버튼을 누르기 쉬운 크기로 */
 @media (pointer:coarse){.btn{padding:11px 18px;font-size:14px}.btn.sm{padding:8px 14px;font-size:13px}.tabs .btn{padding:9px 16px}.seg .btn{padding:9px 10px}.chk input{width:20px;height:20px}.sw button{width:32px;height:32px}.row{gap:8px}}
@@ -176,7 +185,7 @@ const COLORS = ["#0a0a0a", "#2f5fd0", "#0c7a6b", "#7a4fd0", "#d0457a", "#d9772b"
 const BGS = ["#fafafa", "#f5f1e8", "#edf1f6", "#f2edf7", "#ecf4ee", "#0d0d0e"];
 const OLD_DEFAULT = "#35639f"; /* 예전 기본색으로 저장된 페이지는 새 기본색으로 보여 준다 */
 const LAYOUTS = [["A", "카드"], ["B", "갤러리"], ["C", "표"]];
-const S = { items: [], layout: "A", color: COLORS[0], bg: BGS[0], dedupe: true, cats: [], groupBy: "ver", tab: null, lock: null, catOpen: null, edit: null, vis: [], tabKeys: [], canEdit: false, pageId: null, editKey: null, sel: null, open: {}, opts: false, fresh: false, view: "load", busy: "", err: "" };
+const S = { items: [], layout: "A", color: COLORS[0], bg: BGS[0], dedupe: true, cats: [], groupBy: "ver", tab: null, lock: null, catOpen: null, edit: null, help: false, vis: [], tabKeys: [], canEdit: false, pageId: null, editKey: null, sel: null, open: {}, opts: false, fresh: false, view: "load", busy: "", err: "" };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rand = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
@@ -353,6 +362,17 @@ function viewC(gs) {
 function optsHtml() {
   return '<div class="opts" id="opts"><div><h3>보기 방식</h3><div class="seg">' + LAYOUTS.map(([k, n]) => '<button type="button" class="btn" data-act="layout" data-v="' + k + '" aria-pressed="' + (S.layout === k) + '">' + n + "</button>").join("") + '</div></div><div><h3>묶는 기준</h3><div class="seg two">' + [["cat", "카테고리"], ["ver", "모델 버전"]].map(([k, n]) => '<button type="button" class="btn" data-act="group" data-v="' + k + '" aria-pressed="' + (S.groupBy === k) + '">' + n + "</button>").join("") + '</div></div><div><h3>카테고리</h3>' + (S.cats.length ? '<ul class="cats">' + S.cats.map((c, i) => "<li><span>" + esc(c) + '</span><button type="button" class="btn sm" data-act="catMove" data-d="-1" data-i="' + i + '" aria-label="' + esc(c) + ' 위로"' + (i === 0 ? " disabled" : "") + '>↑</button><button type="button" class="btn sm" data-act="catMove" data-d="1" data-i="' + i + '" aria-label="' + esc(c) + ' 아래로"' + (i === S.cats.length - 1 ? " disabled" : "") + '>↓</button><button type="button" class="btn sm" data-act="catRen" data-i="' + i + '">이름</button><button type="button" class="btn sm" data-act="catDel" data-i="' + i + '">삭제</button></li>').join("") + "</ul>" : "") + '<button type="button" class="btn sm" data-act="catAdd">카테고리 추가</button></div><div><h3>배경 색</h3><div class="sw">' + BGS.map((c) => '<button type="button" data-act="bg" data-v="' + c + '" aria-pressed="' + (S.bg === c) + '" aria-label="배경 색 ' + c + '" style="background:' + c + '"></button>').join("") + '<input type="color" id="bgPick" value="' + esc(S.bg) + '" aria-label="배경 색 직접 고르기"></div></div><div><h3>포인트 색</h3><div class="sw">' + COLORS.map((c) => '<button type="button" data-act="color" data-v="' + c + '" aria-pressed="' + (S.color === c) + '" aria-label="포인트 색 ' + c + '" style="background:' + c + '"></button>').join("") + '<input type="color" id="colorPick" value="' + esc(S.color) + '" aria-label="포인트 색 직접 고르기"></div></div><label class="chk" for="dedupe"><input type="checkbox" id="dedupe"' + (S.dedupe ? " checked" : "") + "> 설정값이 겹치는 이미지는 올릴 때 제외</label></div>";
 }
+const HELP_BTN = () => '<button type="button" class="btn ic" data-act="help" aria-expanded="' + S.help + '" aria-label="사용 가이드">?</button>';
+function helpHtml(editor) {
+  const sec = (t, li) => "<div><h3>" + t + "</h3><ul>" + li.filter(Boolean).map((x) => "<li>" + x + "</li>").join("") + "</ul></div>";
+  if (!editor) return '<div class="opts help" id="help">' + sec("보는 법", ["위쪽 탭을 누르면 묶음별로 넘겨 볼 수 있습니다.", "<b>복사</b>는 그 프롬프트만, <b>전체 복사</b>는 설정값과 프롬프트를 한 번에 가져갑니다.", "이 링크로는 보기만 됩니다. 고치려면 주인의 편집 링크가 필요합니다."]) + sec("나도 만들기", ['<a href="' + esc(location.pathname) + '">첫 화면</a>에서 내 페이지를 새로 만들 수 있습니다.']) + "</div>";
+  return '<div class="opts help" id="help">' +
+    sec("1. 올리기", ["점선 상자나 <b>이미지 올리기</b>를 눌러 고릅니다. PC에서는 끌어다 놓아도 됩니다. 여러 장을 한 번에 올릴 수 있습니다.", "NovelAI PNG는 설정값과 프롬프트가 자동으로 채워집니다.", "다른 이미지는 <b>직접 입력</b>으로 올라갑니다. <b>설정값 수정</b>과 프롬프트의 <b>수정</b>으로 적어 넣으세요.", "메신저로 주고받은 이미지나 캡처는 설정값이 지워져 있을 수 있습니다."]) +
+    sec("2. 정리하기", ["<b>제목 붙이기</b>로 이름을 답니다.", "<b>카테고리</b>를 눌러 체크합니다. 한 이미지를 여러 카테고리에 넣을 수 있습니다.", "<b>↑ ↓</b>로 순서를 바꾸고, <b>삭제</b>는 두 번 눌러야 지워집니다."]) +
+    sec("3. 고치고 가져가기", ["프롬프트의 <b>수정</b>으로 작태만 남기는 식으로 다듬을 수 있습니다. 원본은 따로 보관되어 <b>원본 불러오기</b>로 되돌립니다.", "<b>복사</b>는 그 프롬프트만, <b>전체 복사</b>는 설정값까지 한 번에 가져갑니다."]) +
+    sec("4. 보기 바꾸기", ["<b>옵션</b>에서 카드·갤러리·표 보기, 묶는 기준(카테고리/모델 버전), 배경 색과 포인트 색을 고릅니다.", "여기서 정한 모습은 링크로 들어온 사람에게도 그대로 보입니다."]) +
+    (CFG ? sec("5. 공유하기", ["<b>보기 링크</b>를 받은 사람은 보기만 할 수 있습니다.", "<b>편집 링크</b>를 가진 사람은 누구나 고칠 수 있습니다. 본인만 보관하세요. 잃어버리면 다시 찾을 수 없습니다.", "카테고리 탭을 열면 그 카테고리만 보여 주는 링크를 복사할 수 있습니다. 카테고리 이름을 바꾸면 예전 링크는 끊깁니다."]) : sec("알아두기", ["정리한 내용은 이 브라우저에만 저장됩니다."])) + "</div>";
+}
 const links = () => { const base = location.origin + location.pathname + "?p=" + S.pageId; const c = (n) => base + "&c=" + encodeURIComponent(n); return { view: S.lock && !S.canEdit ? c(S.lock) : base, edit: base + "#k=" + S.editKey, cat: c(S.tab) }; };
 function render() {
   applyTheme();
@@ -361,7 +381,7 @@ function render() {
   if (S.view === "error") { app.innerHTML = '<div class="land"><h2>페이지를 열 수 없습니다.</h2><p>' + esc(S.err) + '</p><a class="btn" href="' + esc(location.pathname) + '">처음으로</a></div>'; return; }
   if (S.view === "land") {
     let mine = []; try { mine = JSON.parse(localStorage.getItem("nai-backup-pages") || "[]"); } catch (e) {}
-    app.innerHTML = '<header class="top"><h1><span class="mark" aria-hidden="true"></span>NAI 설정값 백업</h1></header><div class="land"><span class="chip">로그인 없이 · 링크로 공유</span><h2>NovelAI 설정값을 한 페이지에 모아 둡니다.</h2><p>NovelAI PNG를 올리면 모델, 크기, 스텝, 스케일, 샘플러, 프롬프트가 자동으로 정리됩니다. 다른 이미지는 올린 뒤 직접 적어 넣습니다. 로그인 없이 내 페이지를 만들고 링크로 다시 들어옵니다.</p><button type="button" class="btn pri" data-act="create">내 페이지 만들기</button>' + (S.busy ? '<p class="note">' + esc(S.busy) + "</p>" : "") + (mine.length ? "<p>이 브라우저에서 만든 페이지</p><ul>" + mine.map((m) => '<li><a href="?p=' + esc(m.id) + "#k=" + esc(m.key) + '">' + esc(m.id) + "</a></li>").join("") + "</ul>" : "") + "</div>";
+    app.innerHTML = '<header class="top"><h1><span class="mark" aria-hidden="true"></span>NAI 설정값 백업</h1><div class="acts">' + HELP_BTN() + (S.help ? helpHtml(true) : "") + '</div></header><div class="land"><span class="chip">로그인 없이 · 링크로 공유</span><h2>NovelAI 설정값을 한 페이지에 모아 둡니다.</h2><p>NovelAI PNG를 올리면 모델, 크기, 스텝, 스케일, 샘플러, 프롬프트가 자동으로 정리됩니다. 다른 이미지는 올린 뒤 직접 적어 넣습니다. 로그인 없이 내 페이지를 만들고 링크로 다시 들어옵니다.</p><button type="button" class="btn pri" data-act="create">내 페이지 만들기</button>' + (S.busy ? '<p class="note">' + esc(S.busy) + "</p>" : "") + (mine.length ? "<p>이 브라우저에서 만든 페이지</p><ul>" + mine.map((m) => '<li><a href="?p=' + esc(m.id) + "#k=" + esc(m.key) + '">' + esc(m.id) + "</a></li>").join("") + "</ul>" : "") + "</div>";
     return;
   }
   const lock = !S.canEdit && S.lock != null ? S.lock : null, byCat = S.groupBy === "cat", tl = lock == null ? groups(byCat ? (S.cats.length ? "cat" : "all") : "ver") : [], tabbed = lock == null && (byCat ? S.cats.length > 0 : tl.length > 1), has = S.items.length > 0;
@@ -379,7 +399,7 @@ function render() {
   if (CFG) h += '<button type="button" class="btn" data-act="link" data-v="view">보기 링크 복사</button>' + (S.canEdit ? '<button type="button" class="btn" data-act="link" data-v="edit">편집 링크 복사</button>' : "");
   if (CFG && tabbed && S.cats.includes(S.tab)) tabs += '<div class="row"><button type="button" class="btn sm" data-act="link" data-v="cat">‘' + esc(S.tab) + "’만 보는 링크 복사</button></div>";
   if (S.canEdit) h += '<button type="button" class="btn" data-act="opts" aria-expanded="' + S.opts + '">옵션</button><button type="button" class="btn pri" data-act="pick">이미지 올리기</button>' + (S.opts ? optsHtml() : "");
-  h += "</div></header>";
+  h += HELP_BTN() + (S.help ? helpHtml(S.canEdit) : "") + "</div></header>";
   if (!CFG) h += '<p class="note">이 브라우저에만 저장됩니다. 다른 기기에서는 보이지 않습니다.</p>';
   if (CFG && S.fresh) { const l = links(); h += '<div class="links"><strong>페이지가 만들어졌습니다. 편집 링크는 다시 찾을 수 없으니 지금 저장해 두세요.</strong><div class="row"><span style="width:64px">편집용</span><code>' + esc(l.edit) + '</code></div><div class="row"><span style="width:64px">보기용</span><code>' + esc(l.view) + "</code></div></div>"; }
   if (CFG && !S.canEdit) h += '<p class="note">' + (lock != null ? "‘" + esc(lock) + "’ 카테고리만 보는 링크로 열었습니다." : "보기 전용 링크로 열었습니다.") + "</p>";
@@ -455,12 +475,13 @@ document.addEventListener("toggle", (e) => { if (!e.target.matches || !e.target.
 document.addEventListener("click", async (e) => {
   if (S.catOpen != null && !e.target.closest("details.catbox")) { S.catOpen = null; document.querySelectorAll("details.catbox[open]").forEach((d) => (d.open = false)); }
   const b = e.target.closest("[data-act]");
-  if (!b) { if (S.opts && !e.target.closest("#opts")) { S.opts = false; render(); } return; }
+  if (!b) { if ((S.opts && !e.target.closest("#opts")) || (S.help && !e.target.closest("#help"))) { S.opts = S.opts && !!e.target.closest("#opts"); S.help = S.help && !!e.target.closest("#help"); render(); } return; }
   const act = b.dataset.act, id = b.dataset.id, it = id != null ? numbered().find((i) => String(i.id) === id) : null;
   if (act === "copy" && it) { e.stopPropagation(); const w = b.dataset.what; return copy(b, w === "all" ? (it.title ? it.title + "\n\n" : "") + specs(it).filter((x) => x[1] !== "" && x[1] != null).map(([k, v]) => k + ": " + v).join("\n") + (it.prompt ? "\n\n[긍정 프롬프트]\n" + it.prompt : "") + (it.uc ? "\n\n[네거티브 프롬프트]\n" + it.uc : "") : it[w]); }
   if (act === "link") { const l = links(); return copy(b, l[b.dataset.v]); }
   if (act === "pick") return $("#file").click();
-  if (act === "opts") { S.opts = !S.opts; return render(); }
+  if (act === "opts") { S.opts = !S.opts; S.help = false; return render(); }
+  if (act === "help") { S.help = !S.help; S.opts = false; return render(); }
   if (act === "layout") { S.layout = b.dataset.v; render(); return saveSettings(); }
   if (act === "bg") { S.bg = b.dataset.v; render(); return saveSettings(); }
   if (act === "color") { S.color = b.dataset.v; render(); return saveSettings(); }
@@ -504,6 +525,7 @@ document.addEventListener("change", (e) => {
   if (e.target.id === "bgPick") { S.bg = e.target.value; render(); saveSettings(); }
   if (e.target.id === "colorPick") { S.color = e.target.value; render(); saveSettings(); }
 });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && (S.help || S.opts)) { S.help = S.opts = false; render(); } });
 document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches(".drop")) { e.preventDefault(); $("#file").click(); } });
 let dragN = 0;
 document.addEventListener("dragenter", (e) => { if (S.canEdit) { e.preventDefault(); dragN++; document.body.classList.add("over"); } });

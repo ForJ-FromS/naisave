@@ -46,6 +46,10 @@ select.cat{font:inherit;font-size:12.5px;font-weight:600;color:var(--accent-ink)
 .drop.slim{flex-direction:row;flex-wrap:wrap;justify-content:center;padding:12px 16px;gap:12px}
 .drop strong{font-size:16px}
 .drop{cursor:pointer}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;margin-bottom:-6px}
+.tabs .btn{flex:none;border-radius:999px;font-size:14px;padding:8px 16px}
+.tabs .btn span{margin-left:6px;font-size:12px;opacity:.7;font-variant-numeric:tabular-nums}
+.tabs .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 body.over .drop{background:#fff;border-color:var(--accent)}
 .sec{margin:10px 2px -6px;font-size:19px;font-weight:700}
 .sec span{font-size:13px;font-weight:600;color:var(--sub);margin-left:6px}
@@ -103,7 +107,7 @@ const CFG = window.FIREBASE_CONFIG || null;
 const FB = "https://www.gstatic.com/firebasejs/10.14.1/";
 const COLORS = ["#35639f", "#0c6b63", "#7a4fa3", "#b3475a", "#a8632a", "#3a3f48"];
 const LAYOUTS = [["A", "카드"], ["B", "갤러리"], ["C", "표"]];
-const S = { items: [], layout: "A", color: COLORS[0], dedupe: true, cats: [], groupBy: "ver", canEdit: false, pageId: null, editKey: null, sel: null, open: {}, opts: false, fresh: false, view: "load", busy: "", err: "" };
+const S = { items: [], layout: "A", color: COLORS[0], dedupe: true, cats: [], groupBy: "ver", tab: null, canEdit: false, pageId: null, editKey: null, sel: null, open: {}, opts: false, fresh: false, view: "load", busy: "", err: "" };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rand = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
@@ -229,8 +233,9 @@ const catOf = (it) => (S.cats.includes(it.cat) ? it.cat : "");
 function groups() {
   const byCat = S.groupBy === "cat", m = new Map();
   [...S.items].sort((a, b) => ord(a) - ord(b)).forEach((it) => { const k = byCat ? catOf(it) : it.ver; if (!m.has(k)) m.set(k, []); m.get(k).push(it); });
+  if (byCat) S.cats.forEach((c) => m.has(c) || m.set(c, []));
   const keys = byCat ? [...S.cats, ""].filter((k) => m.has(k)) : [...m.keys()].sort((a, b) => verNum(b) - verNum(a));
-  let n = 0; return keys.map((k) => ({ title: byCat ? k || UNCAT : m.get(k)[0].model.replace(/\s+[0-9A-F]{8}$/i, ""), items: m.get(k).map((it, i, a) => ({ ...it, no: String(++n).padStart(2, "0"), first: i === 0, last: i === a.length - 1 })) }));
+  let n = 0; return keys.map((k) => ({ key: k, title: byCat ? k || UNCAT : m.get(k)[0].model.replace(/\s+[0-9A-F]{8}$/i, ""), items: m.get(k).map((it, i, a) => ({ ...it, no: String(++n).padStart(2, "0"), first: i === 0, last: i === a.length - 1 })) }));
 }
 const specs = (it) => [["모델", it.model], ["크기", it.w + "×" + it.h], ["Steps", it.steps], ["Scale", it.scale], ["CFG Rescale", it.rescale], ["Sampler", it.sampler + (it.sched ? " · " + it.sched : "")]];
 const specHtml = (it) => '<dl class="specs">' + specs(it).map(([k, v]) => "<div><dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd></div>").join("") + "</dl>";
@@ -270,7 +275,14 @@ function render() {
     app.innerHTML = '<header class="top"><h1>NAI 설정값 백업</h1></header><div class="land"><h2>NovelAI 이미지의 설정값을 한 페이지에 모아 둡니다</h2><p>메타데이터가 남아 있는 PNG를 올리면 모델, 크기, 스텝, 스케일, 리스케일, 샘플러, 프롬프트가 자동으로 정리됩니다. 로그인 없이 내 페이지를 만들고 링크로 다시 들어옵니다.</p><button type="button" class="btn pri" data-act="create">내 페이지 만들기</button>' + (S.busy ? '<p class="note">' + esc(S.busy) + "</p>" : "") + (mine.length ? "<p>이 브라우저에서 만든 페이지</p><ul>" + mine.map((m) => '<li><a href="?p=' + esc(m.id) + "#k=" + esc(m.key) + '">' + esc(m.id) + "</a></li>").join("") + "</ul>" : "") + "</div>";
     return;
   }
-  const gs = groups(), has = S.items.length > 0;
+  const ALL = "\u0000all", tabbed = S.groupBy === "cat" && S.cats.length > 0, has = S.items.length > 0;
+  let gs = groups(), tabs = "";
+  if (tabbed) {
+    if (S.tab !== ALL && !gs.some((g) => g.key === S.tab)) S.tab = gs[0].key;
+    tabs = '<nav class="tabs" aria-label="카테고리">' + gs.map((g, i) => '<button type="button" class="btn" data-act="tab" data-i="' + i + '" aria-pressed="' + (S.tab === g.key) + '">' + esc(g.title) + "<span>" + g.items.length + "</span></button>").join("") + '<button type="button" class="btn" data-act="tab" data-i="-1" aria-pressed="' + (S.tab === ALL) + '">전체<span>' + S.items.length + "</span></button></nav>";
+    if (S.tab !== ALL) gs = gs.filter((g) => g.key === S.tab);
+  }
+  gs = gs.filter((g) => g.items.length);
   let h = '<header class="top"><h1>NAI 설정값 백업</h1><div class="acts">';
   if (CFG) h += '<button type="button" class="btn" data-act="link" data-v="view">보기 링크 복사</button>' + (S.canEdit ? '<button type="button" class="btn" data-act="link" data-v="edit">편집 링크 복사</button>' : "");
   if (S.canEdit) h += '<button type="button" class="btn" data-act="opts" aria-expanded="' + S.opts + '">옵션</button><button type="button" class="btn pri" data-act="pick">PNG 올리기</button>' + (S.opts ? optsHtml() : "");
@@ -279,7 +291,9 @@ function render() {
   if (CFG && S.fresh) { const l = links(); h += '<div class="links"><strong>페이지가 만들어졌습니다. 편집 링크는 다시 찾을 수 없으니 지금 저장해 두세요.</strong><div class="row"><span style="width:64px">편집용</span><code>' + esc(l.edit) + '</code></div><div class="row"><span style="width:64px">보기용</span><code>' + esc(l.view) + "</code></div></div>"; }
   if (CFG && !S.canEdit) h += '<p class="note">보기 전용 링크로 열었습니다.</p>';
   if (S.canEdit) h += '<div class="drop' + (has ? " slim" : "") + '" data-act="pick" role="button" tabindex="0"><strong>여기를 눌러 PNG를 고르거나 끌어다 놓으세요</strong><span class="note">메타데이터가 남아 있는 NovelAI 이미지만 정리됩니다.</span>' + (S.busy ? '<span class="note">' + esc(S.busy) + "</span>" : "") + "</div>";
-  if (has) h += S.layout === "B" ? viewB(gs) : S.layout === "C" ? viewC(gs) : viewA(gs);
+  h += tabs;
+  if (has && !gs.length) h += '<p class="note">이 카테고리에는 아직 이미지가 없습니다.' + (S.canEdit ? " 여기서 PNG를 올리면 이 카테고리로 들어갑니다." : "") + "</p>";
+  else if (has) h += S.layout === "B" ? viewB(gs) : S.layout === "C" ? viewC(gs) : viewA(gs);
   else if (!S.canEdit) h += '<p class="note">아직 올라온 이미지가 없습니다.</p>';
   app.innerHTML = h;
 }
@@ -322,6 +336,7 @@ async function handleFiles(files) {
       if (r.why === "png") { notPng++; continue; }
       if (r.why === "meta") { noMeta++; continue; }
       if (S.dedupe && isDup(r.item, S.items)) { dup++; continue; }
+      if (S.groupBy === "cat" && S.cats.includes(S.tab)) r.item.cat = S.tab;
       r.item.id = await store.add(r.item); S.items.push(r.item); added++;
     } catch (e) { fail++; }
   }
@@ -344,6 +359,7 @@ document.addEventListener("click", async (e) => {
   if (act === "opts") { S.opts = !S.opts; return render(); }
   if (act === "layout") { S.layout = b.dataset.v; render(); return saveSettings(); }
   if (act === "color") { S.color = b.dataset.v; render(); return saveSettings(); }
+  if (act === "tab") { const i = +b.dataset.i; S.tab = i < 0 ? "\u0000all" : (groups()[i] || {}).key; S.sel = null; render(); const f = document.querySelector('.tabs [aria-pressed="true"]'); if (f) f.focus(); return; }
   if (act === "group") { S.groupBy = b.dataset.v; render(); return saveSettings(); }
   if (act === "move" && it) { e.stopPropagation(); return moveItem(id, +b.dataset.d); }
   if (act === "catAdd") { const n = askCat(""); if (!n) return; S.cats.push(n); render(); return saveSettings(); }

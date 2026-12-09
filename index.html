@@ -45,6 +45,7 @@ select.cat{font:inherit;font-size:12.5px;font-weight:600;color:var(--accent-ink)
 .drop{background:color-mix(in srgb,#fff 70%,transparent);border:1.5px dashed color-mix(in srgb,var(--accent) 45%,#b9c3cf);border-radius:18px;padding:22px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
 .drop.slim{flex-direction:row;flex-wrap:wrap;justify-content:center;padding:12px 16px;gap:12px}
 .drop strong{font-size:16px}
+.drop{cursor:pointer}
 body.over .drop{background:#fff;border-color:var(--accent)}
 .sec{margin:10px 2px -6px;font-size:19px;font-weight:700}
 .sec span{font-size:13px;font-weight:600;color:var(--sub);margin-left:6px}
@@ -277,7 +278,7 @@ function render() {
   if (!CFG) h += '<p class="note">이 브라우저에만 저장됩니다. 다른 기기에서는 보이지 않습니다.</p>';
   if (CFG && S.fresh) { const l = links(); h += '<div class="links"><strong>페이지가 만들어졌습니다. 편집 링크는 다시 찾을 수 없으니 지금 저장해 두세요.</strong><div class="row"><span style="width:64px">편집용</span><code>' + esc(l.edit) + '</code></div><div class="row"><span style="width:64px">보기용</span><code>' + esc(l.view) + "</code></div></div>"; }
   if (CFG && !S.canEdit) h += '<p class="note">보기 전용 링크로 열었습니다.</p>';
-  if (S.canEdit) h += '<div class="drop' + (has ? " slim" : "") + '"><strong>PNG를 여기에 끌어다 놓으세요</strong><span class="note">메타데이터가 남아 있는 NovelAI 이미지만 정리됩니다.</span>' + (S.busy ? '<span class="note">' + esc(S.busy) + "</span>" : "") + "</div>";
+  if (S.canEdit) h += '<div class="drop' + (has ? " slim" : "") + '" data-act="pick" role="button" tabindex="0"><strong>여기를 눌러 PNG를 고르거나 끌어다 놓으세요</strong><span class="note">메타데이터가 남아 있는 NovelAI 이미지만 정리됩니다.</span>' + (S.busy ? '<span class="note">' + esc(S.busy) + "</span>" : "") + "</div>";
   if (has) h += S.layout === "B" ? viewB(gs) : S.layout === "C" ? viewC(gs) : viewA(gs);
   else if (!S.canEdit) h += '<p class="note">아직 올라온 이미지가 없습니다.</p>';
   app.innerHTML = h;
@@ -368,6 +369,7 @@ document.addEventListener("change", (e) => {
   if (e.target.id === "dedupe") { S.dedupe = e.target.checked; saveSettings(); }
   if (e.target.id === "colorPick") { S.color = e.target.value; render(); saveSettings(); }
 });
+document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches(".drop")) { e.preventDefault(); $("#file").click(); } });
 let dragN = 0;
 document.addEventListener("dragenter", (e) => { if (S.canEdit) { e.preventDefault(); dragN++; document.body.classList.add("over"); } });
 document.addEventListener("dragleave", () => { if (--dragN <= 0) { dragN = 0; document.body.classList.remove("over"); } });

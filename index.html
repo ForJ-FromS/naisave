@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <style>
 /* 중립 흑백 톤 + 알약 버튼 + 얇은 선. 사용자가 고른 --accent는 주 버튼·선택 상태에만 쓴다. 보기 방식 3종(카드/갤러리/표). */
-:root{color-scheme:light;--accent:#0a0a0a;--on-accent:#fff;--bg:#fafafa;--card:color-mix(in srgb,var(--bg) 30%,#fff);--ink:#0a0a0a;--sub:color-mix(in srgb,var(--ink) 58%,var(--bg));--line:color-mix(in srgb,var(--bg) 91%,#000);--line2:color-mix(in srgb,var(--bg) 80%,#000);--soft:color-mix(in srgb,var(--bg) 96%,#000);--r:20px;--ri:13px;--rb:999px;--font:"Pretendard",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--ease:cubic-bezier(.2,.7,.2,1)}
+:root{color-scheme:light;--accent:#0a0a0a;--on-accent:#fff;--bg:#fafafa;--card:color-mix(in srgb,var(--bg) 30%,#fff);--ink:#0a0a0a;--sub:color-mix(in srgb,var(--ink) 58%,var(--bg));--line:color-mix(in srgb,var(--bg) 91%,#000);--line2:color-mix(in srgb,var(--bg) 80%,#000);--soft:color-mix(in srgb,var(--bg) 96%,#000);--r:20px;--ri:13px;--rb:11px;--font:"Pretendard",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--ease:cubic-bezier(.2,.7,.2,1)}
 /* 어두운 배경을 고르면 글자·카드·선이 함께 뒤집힌다 */
 html.dark{color-scheme:dark;--card:color-mix(in srgb,var(--bg) 93%,#fff);--ink:#f5f5f5;--line:color-mix(in srgb,var(--bg) 86%,#fff);--line2:color-mix(in srgb,var(--bg) 72%,#fff);--soft:color-mix(in srgb,var(--bg) 95%,#fff)}
 *{box-sizing:border-box}
@@ -155,26 +155,6 @@ td.x{white-space:normal;background:var(--soft);padding:16px}
 /* 손가락으로 누르는 기기: 작은 버튼을 누르기 쉬운 크기로 */
 @media (pointer:coarse){.btn{padding:11px 18px;font-size:14px}.btn.sm{padding:8px 14px;font-size:13px}.tabs .btn{padding:9px 16px}.seg .btn{padding:9px 10px}.chk input{width:20px;height:20px}.sw button{width:32px;height:32px}.row{gap:8px}}
 
-/* 버튼 모양 시안: 알약(기본) / 둥근 / 각진 / 입체 */
-html[data-btn="round"]{--rb:11px}
-html[data-btn="sharp"]{--rb:3px}
-html[data-btn="solid"]{--rb:12px}
-html[data-btn="solid"] .btn{border-color:var(--line2);box-shadow:0 2px 0 var(--line2)}
-html[data-btn="solid"] .btn.pri{box-shadow:0 2px 0 color-mix(in srgb,var(--accent) 60%,#000)}
-html[data-btn="solid"] .btn:active{transform:translateY(2px);box-shadow:0 0 0 transparent}
-html[data-btn="solid"] .seg .btn,html[data-btn="solid"] .tabs .btn{box-shadow:none}
-html[data-btn="solid"] .tabs .btn:active,html[data-btn="solid"] .seg .btn:active{transform:scale(.95)}
-/* 카드 모양 시안: 선(기본) / 그림자 / 각진 / 면 */
-html[data-card="shadow"]{--r:24px;--ri:14px}
-html[data-card="shadow"] :is(.card,.panel,.tw){border-color:transparent;box-shadow:0 1px 2px rgba(0,0,0,.05),0 14px 36px -14px rgba(0,0,0,.2)}
-html[data-card="sharp"]{--r:6px;--ri:3px}
-html[data-card="fill"]{--r:28px;--ri:16px}
-html[data-card="fill"] :is(.card,.panel,.tw){border-color:transparent;background:var(--soft)}
-html[data-card="fill"] :is(.specs,.blk){border-color:transparent}
-html[data-card="fill"] .specs{background:transparent;gap:6px}
-html[data-card="fill"] .specs div{border-radius:calc(var(--ri) - 4px)}
-html[data-card="fill"] td.x{background:var(--card)}
-.seg.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 </style>
 </head>
 <body>
@@ -188,11 +168,9 @@ const CFG = window.FIREBASE_CONFIG || null;
 const FB = "https://www.gstatic.com/firebasejs/10.14.1/";
 const COLORS = ["#0a0a0a", "#2f5fd0", "#0c7a6b", "#7a4fd0", "#d0457a", "#d9772b"];
 const BGS = ["#fafafa", "#f5f1e8", "#edf1f6", "#f2edf7", "#ecf4ee", "#0d0d0e"];
-const BTNS = [["pill", "알약"], ["round", "둥근"], ["sharp", "각진"], ["solid", "입체"]];
-const CARDS = [["line", "선"], ["shadow", "그림자"], ["sharp", "각진"], ["fill", "면"]];
 const OLD_DEFAULT = "#35639f"; /* 예전 기본색으로 저장된 페이지는 새 기본색으로 보여 준다 */
 const LAYOUTS = [["A", "카드"], ["B", "갤러리"], ["C", "표"]];
-const S = { items: [], layout: "A", color: COLORS[0], bg: BGS[0], btn: "pill", card: "line", dedupe: true, cats: [], groupBy: "ver", tab: null, lock: null, catOpen: null, edit: null, vis: [], tabKeys: [], canEdit: false, pageId: null, editKey: null, sel: null, open: {}, opts: false, fresh: false, view: "load", busy: "", err: "" };
+const S = { items: [], layout: "A", color: COLORS[0], bg: BGS[0], dedupe: true, cats: [], groupBy: "ver", tab: null, lock: null, catOpen: null, edit: null, vis: [], tabKeys: [], canEdit: false, pageId: null, editKey: null, sel: null, open: {}, opts: false, fresh: false, view: "load", busy: "", err: "" };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rand = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
@@ -360,7 +338,7 @@ function viewC(gs) {
   }).join("") + "</tbody></table></div>").join("");
 }
 function optsHtml() {
-  return '<div class="opts" id="opts"><div><h3>보기 방식</h3><div class="seg">' + LAYOUTS.map(([k, n]) => '<button type="button" class="btn" data-act="layout" data-v="' + k + '" aria-pressed="' + (S.layout === k) + '">' + n + "</button>").join("") + '</div></div><div><h3>묶는 기준</h3><div class="seg two">' + [["cat", "카테고리"], ["ver", "모델 버전"]].map(([k, n]) => '<button type="button" class="btn" data-act="group" data-v="' + k + '" aria-pressed="' + (S.groupBy === k) + '">' + n + "</button>").join("") + '</div></div><div><h3>카테고리</h3>' + (S.cats.length ? '<ul class="cats">' + S.cats.map((c, i) => "<li><span>" + esc(c) + '</span><button type="button" class="btn sm" data-act="catMove" data-d="-1" data-i="' + i + '" aria-label="' + esc(c) + ' 위로"' + (i === 0 ? " disabled" : "") + '>↑</button><button type="button" class="btn sm" data-act="catMove" data-d="1" data-i="' + i + '" aria-label="' + esc(c) + ' 아래로"' + (i === S.cats.length - 1 ? " disabled" : "") + '>↓</button><button type="button" class="btn sm" data-act="catRen" data-i="' + i + '">이름</button><button type="button" class="btn sm" data-act="catDel" data-i="' + i + '">삭제</button></li>').join("") + "</ul>" : "") + '<button type="button" class="btn sm" data-act="catAdd">카테고리 추가</button></div><div><h3>버튼 모양</h3><div class="seg four">' + BTNS.map(([k, n]) => '<button type="button" class="btn" data-act="shape" data-k="btn" data-v="' + k + '" aria-pressed="' + (S.btn === k) + '">' + n + "</button>").join("") + '</div></div><div><h3>카드 모양</h3><div class="seg four">' + CARDS.map(([k, n]) => '<button type="button" class="btn" data-act="shape" data-k="card" data-v="' + k + '" aria-pressed="' + (S.card === k) + '">' + n + "</button>").join("") + '</div></div><div><h3>배경 색</h3><div class="sw">' + BGS.map((c) => '<button type="button" data-act="bg" data-v="' + c + '" aria-pressed="' + (S.bg === c) + '" aria-label="배경 색 ' + c + '" style="background:' + c + '"></button>').join("") + '<input type="color" id="bgPick" value="' + esc(S.bg) + '" aria-label="배경 색 직접 고르기"></div></div><div><h3>포인트 색</h3><div class="sw">' + COLORS.map((c) => '<button type="button" data-act="color" data-v="' + c + '" aria-pressed="' + (S.color === c) + '" aria-label="포인트 색 ' + c + '" style="background:' + c + '"></button>').join("") + '<input type="color" id="colorPick" value="' + esc(S.color) + '" aria-label="포인트 색 직접 고르기"></div></div><label class="chk" for="dedupe"><input type="checkbox" id="dedupe"' + (S.dedupe ? " checked" : "") + "> 설정값이 겹치는 이미지는 올릴 때 제외</label></div>";
+  return '<div class="opts" id="opts"><div><h3>보기 방식</h3><div class="seg">' + LAYOUTS.map(([k, n]) => '<button type="button" class="btn" data-act="layout" data-v="' + k + '" aria-pressed="' + (S.layout === k) + '">' + n + "</button>").join("") + '</div></div><div><h3>묶는 기준</h3><div class="seg two">' + [["cat", "카테고리"], ["ver", "모델 버전"]].map(([k, n]) => '<button type="button" class="btn" data-act="group" data-v="' + k + '" aria-pressed="' + (S.groupBy === k) + '">' + n + "</button>").join("") + '</div></div><div><h3>카테고리</h3>' + (S.cats.length ? '<ul class="cats">' + S.cats.map((c, i) => "<li><span>" + esc(c) + '</span><button type="button" class="btn sm" data-act="catMove" data-d="-1" data-i="' + i + '" aria-label="' + esc(c) + ' 위로"' + (i === 0 ? " disabled" : "") + '>↑</button><button type="button" class="btn sm" data-act="catMove" data-d="1" data-i="' + i + '" aria-label="' + esc(c) + ' 아래로"' + (i === S.cats.length - 1 ? " disabled" : "") + '>↓</button><button type="button" class="btn sm" data-act="catRen" data-i="' + i + '">이름</button><button type="button" class="btn sm" data-act="catDel" data-i="' + i + '">삭제</button></li>').join("") + "</ul>" : "") + '<button type="button" class="btn sm" data-act="catAdd">카테고리 추가</button></div><div><h3>배경 색</h3><div class="sw">' + BGS.map((c) => '<button type="button" data-act="bg" data-v="' + c + '" aria-pressed="' + (S.bg === c) + '" aria-label="배경 색 ' + c + '" style="background:' + c + '"></button>').join("") + '<input type="color" id="bgPick" value="' + esc(S.bg) + '" aria-label="배경 색 직접 고르기"></div></div><div><h3>포인트 색</h3><div class="sw">' + COLORS.map((c) => '<button type="button" data-act="color" data-v="' + c + '" aria-pressed="' + (S.color === c) + '" aria-label="포인트 색 ' + c + '" style="background:' + c + '"></button>').join("") + '<input type="color" id="colorPick" value="' + esc(S.color) + '" aria-label="포인트 색 직접 고르기"></div></div><label class="chk" for="dedupe"><input type="checkbox" id="dedupe"' + (S.dedupe ? " checked" : "") + "> 설정값이 겹치는 이미지는 올릴 때 제외</label></div>";
 }
 const links = () => { const base = location.origin + location.pathname + "?p=" + S.pageId; const c = (n) => base + "&c=" + encodeURIComponent(n); return { view: S.lock && !S.canEdit ? c(S.lock) : base, edit: base + "#k=" + S.editKey, cat: c(S.tab) }; };
 function render() {
@@ -373,16 +351,15 @@ function render() {
     app.innerHTML = '<header class="top"><h1><span class="mark" aria-hidden="true"></span>NAI 설정값 백업</h1></header><div class="land"><span class="chip">로그인 없이 · 링크로 공유</span><h2>NovelAI 설정값을 한 페이지에 모아 둡니다.</h2><p>메타데이터가 남아 있는 PNG를 올리면 모델, 크기, 스텝, 스케일, 리스케일, 샘플러, 프롬프트가 자동으로 정리됩니다. 로그인 없이 내 페이지를 만들고 링크로 다시 들어옵니다.</p><button type="button" class="btn pri" data-act="create">내 페이지 만들기</button>' + (S.busy ? '<p class="note">' + esc(S.busy) + "</p>" : "") + (mine.length ? "<p>이 브라우저에서 만든 페이지</p><ul>" + mine.map((m) => '<li><a href="?p=' + esc(m.id) + "#k=" + esc(m.key) + '">' + esc(m.id) + "</a></li>").join("") + "</ul>" : "") + "</div>";
     return;
   }
-  const lock = !S.canEdit && S.lock != null ? S.lock : null, tabbed = lock == null && S.groupBy === "cat" && S.cats.length > 0, has = S.items.length > 0;
+  const lock = !S.canEdit && S.lock != null ? S.lock : null, byCat = S.groupBy === "cat", tl = lock == null ? groups(byCat ? (S.cats.length ? "cat" : "all") : "ver") : [], tabbed = lock == null && (byCat ? S.cats.length > 0 : tl.length > 1), has = S.items.length > 0;
   let gs, tabs = "";
   if (lock != null) gs = groups("cat").filter((g) => g.key === lock && S.cats.includes(lock));
   else if (tabbed) {
-    const tl = groups("cat");
     if (S.tab !== ALL && !tl.some((g) => g.key === S.tab)) S.tab = tl[0].key;
     S.tabKeys = tl.map((g) => g.key);
-    tabs = '<nav class="tabs" aria-label="카테고리">' + tl.map((g, i) => '<button type="button" class="btn" data-act="tab" data-i="' + i + '" aria-pressed="' + (S.tab === g.key) + '">' + esc(g.title) + "<span>" + g.items.length + "</span></button>").join("") + '<button type="button" class="btn" data-act="tab" data-i="-1" aria-pressed="' + (S.tab === ALL) + '">전체<span>' + S.items.length + "</span></button></nav>";
+    tabs = '<nav class="tabs" aria-label="' + (byCat ? "카테고리" : "모델 버전") + '">' + tl.map((g, i) => '<button type="button" class="btn" data-act="tab" data-i="' + i + '" aria-pressed="' + (S.tab === g.key) + '">' + esc(byCat ? g.title : g.key) + "<span>" + g.items.length + "</span></button>").join("") + '<button type="button" class="btn" data-act="tab" data-i="-1" aria-pressed="' + (S.tab === ALL) + '">전체<span>' + S.items.length + "</span></button></nav>";
     gs = S.tab === ALL ? groups("all") : tl.filter((g) => g.key === S.tab);
-  } else gs = groups(S.groupBy === "cat" ? "all" : "ver");
+  } else gs = tl;
   S.vis = gs; app.classList.toggle("tabbed", tabbed);
   gs = gs.filter((g) => g.items.length);
   let h = '<header class="top"><h1><span class="mark" aria-hidden="true"></span>NAI 설정값 백업</h1><div class="acts">';
@@ -407,7 +384,7 @@ function applyTheme() {
   const bg = hex(S.bg, BGS[0]), dark = lum(bg) < 128, root = document.documentElement;
   let c = hex(S.color, COLORS[0]);
   if (Math.abs(lum(c) - lum(bg)) < 48) c = dark ? "#f5f5f5" : "#0a0a0a"; /* 포인트 색이 배경에 묻히면 글자색으로 대신한다 */
-  root.classList.toggle("dark", dark); root.dataset.btn = S.btn; root.dataset.card = S.card;
+  root.classList.toggle("dark", dark);
   root.style.setProperty("--bg", bg);
   root.style.setProperty("--accent", c);
   root.style.setProperty("--on-accent", lum(c) > 160 ? "#0a0a0a" : "#fff");
@@ -415,8 +392,8 @@ function applyTheme() {
 }
 async function saveSettings() {
   const st = { layout: S.layout, color: S.color, dedupe: S.dedupe, cats: S.cats, groupBy: S.groupBy };
-  try { await store.saveSettings({ ...st, theme: { bg: S.bg, btn: S.btn, card: S.card } }); }
-  catch (e) { try { await store.saveSettings(st); toast("모양·배경 설정은 저장하지 못했습니다. Firebase 규칙을 새로 게시해 주세요."); } catch (x) { toast("설정을 저장하지 못했습니다."); } }
+  try { await store.saveSettings({ ...st, theme: { bg: S.bg } }); }
+  catch (e) { try { await store.saveSettings(st); toast("배경 설정은 저장하지 못했습니다. Firebase 규칙을 새로 게시해 주세요."); } catch (x) { toast("설정을 저장하지 못했습니다."); } }
 }
 const raw = (id) => S.items.find((i) => String(i.id) === String(id));
 async function patchItem(it, patch) { Object.assign(it, patch); try { await store.update(it.id, patch); } catch (e) { toast("변경 내용을 저장하지 못했습니다."); } }
@@ -473,7 +450,6 @@ document.addEventListener("click", async (e) => {
   if (act === "pick") return $("#file").click();
   if (act === "opts") { S.opts = !S.opts; return render(); }
   if (act === "layout") { S.layout = b.dataset.v; render(); return saveSettings(); }
-  if (act === "shape") { S[b.dataset.k] = b.dataset.v; render(); return saveSettings(); }
   if (act === "bg") { S.bg = b.dataset.v; render(); return saveSettings(); }
   if (act === "color") { S.color = b.dataset.v; render(); return saveSettings(); }
   if (act === "edit" && it) { e.stopPropagation(); S.edit = { id, what: b.dataset.what, val: it[b.dataset.what] || "" }; render(); const t = $("textarea.pe"); if (t) t.focus(); return; }
@@ -519,7 +495,7 @@ document.addEventListener("drop", (e) => { if (!S.canEdit) return; e.preventDefa
 async function openPage() {
   const r = await store.load();
   S.items = r.items; S.canEdit = r.canEdit;
-  if (r.settings) { if (r.settings.layout) S.layout = r.settings.layout; if (r.settings.color && r.settings.color !== OLD_DEFAULT) S.color = r.settings.color; if (r.settings.dedupe != null) S.dedupe = r.settings.dedupe; const th = r.settings.theme || {}; if (th.bg) S.bg = th.bg; if (BTNS.some((x) => x[0] === th.btn)) S.btn = th.btn; if (CARDS.some((x) => x[0] === th.card)) S.card = th.card; if (Array.isArray(r.settings.cats)) S.cats = r.settings.cats.map(String); if (r.settings.groupBy === "cat" || r.settings.groupBy === "ver") S.groupBy = r.settings.groupBy; }
+  if (r.settings) { if (r.settings.layout) S.layout = r.settings.layout; if (r.settings.color && r.settings.color !== OLD_DEFAULT) S.color = r.settings.color; if (r.settings.dedupe != null) S.dedupe = r.settings.dedupe; if (r.settings.theme && r.settings.theme.bg) S.bg = r.settings.theme.bg; if (Array.isArray(r.settings.cats)) S.cats = r.settings.cats.map(String); if (r.settings.groupBy === "cat" || r.settings.groupBy === "ver") S.groupBy = r.settings.groupBy; }
   S.view = "page"; render();
 }
 (async function start() {

@@ -100,6 +100,12 @@ main.tabbed .sec{display:none}
 pre{margin:0;padding:12px 14px;font:12.5px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:190px;overflow:auto;background:var(--card)}
 textarea.pe{display:block;width:100%;min-height:180px;border:0;padding:12px 14px;font:13px/1.65 var(--mono);color:var(--ink);background:var(--card);resize:vertical}
 .pea{padding:8px 12px;border-top:1px solid var(--line)}
+pre:empty::before{content:"아직 내용이 없습니다. 수정을 눌러 적어 넣으세요.";color:var(--sub);font-family:var(--font)}
+.sform{border:1px solid var(--line);border-radius:var(--ri);background:var(--card);padding:14px;display:grid;gap:12px}
+.sgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+.sgrid label{display:grid;gap:4px;min-width:0}.sgrid label:first-child{grid-column:1/-1}
+.sgrid span{font-size:11.5px;color:var(--sub)}
+.sgrid input{width:100%;border:1px solid var(--line2);border-radius:9px;background:var(--bg);color:var(--ink);padding:9px 11px;font-size:16px}
 .catbox summary{list-style:none;cursor:pointer;display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
 .catbox summary::-webkit-details-marker{display:none}
 .catbox[open]{flex-basis:100%;order:9}
@@ -160,7 +166,7 @@ td.x{white-space:normal;background:var(--soft);padding:16px}
 <body>
 <main id="app"><p class="note">불러오는 중입니다.</p></main>
 <div id="toast" role="status" hidden></div>
-<input type="file" id="file" accept="image/png" multiple hidden>
+<input type="file" id="file" accept="image/*" multiple hidden>
 <script src="config.js"></script>
 <script>
 "use strict";
@@ -219,16 +225,17 @@ function normalize(info) {
   return { model, ver: m ? m[0].toUpperCase() : "기타", w: c.width | 0, h: c.height | 0, steps: c.steps, scale: c.scale, rescale: c.cfg_rescale ?? 0, sampler: String(c.sampler || ""), sched: String(c.noise_schedule || ""), prompt: String(c.prompt || cap(c.v4_prompt)), uc: String(c.uc || cap(c.v4_negative_prompt)) };
 }
 function loadImage(file) { return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { URL.revokeObjectURL(u); res(im); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error("img")); }; im.src = u; }); }
+const verOf = (model) => { const m = String(model || "").match(/V\d+(\.\d+)?/i); return m ? m[0].toUpperCase() : model ? "기타" : "직접 입력"; };
 async function parseFile(file) {
-  const buf = await file.arrayBuffer(), chunks = readTextChunks(buf);
-  if (!chunks) return { why: "png" };
-  const im = await loadImage(file);
-  let meta = normalize(chunks);
-  if (!meta) {
+  let im; try { im = await loadImage(file); } catch (e) { return { why: "img" }; }
+  const chunks = readTextChunks(await file.arrayBuffer());
+  let meta = chunks ? normalize(chunks) : null;
+  if (!meta && chunks) {
     const cv = document.createElement("canvas"); cv.width = im.naturalWidth; cv.height = im.naturalHeight; cv.getContext("2d", { willReadFrequently: true }).drawImage(im, 0, 0);
     try { meta = normalize(await readStealth(cv)); } catch (e) { meta = null; }
   }
-  if (!meta) return { why: "meta" };
+  /* 설정값을 못 읽은 이미지는 빈 칸으로 올리고 직접 채운다 */
+  if (!meta) meta = { manual: true, model: "", ver: verOf(""), w: im.naturalWidth, h: im.naturalHeight, steps: "", scale: "", rescale: "", sampler: "", sched: "", prompt: "", uc: "" };
   const k = Math.min(1, 720 / Math.max(im.naturalWidth, im.naturalHeight)), t = document.createElement("canvas");
   t.width = Math.round(im.naturalWidth * k); t.height = Math.round(im.naturalHeight * k);
   const x = t.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, t.width, t.height); x.drawImage(im, 0, 0, t.width, t.height);
@@ -239,8 +246,9 @@ async function parseFile(file) {
 const tags = (p) => new Set(p.toLowerCase().split(/[^a-z0-9.\-_]+/).filter(Boolean));
 const sig = (i) => [i.ver, i.steps, i.scale, i.rescale, i.sampler, i.sched].join("|");
 function isDup(a, list) {
+  if (a.manual) return false;
   const ta = tags(a.prompt);
-  return list.some((b) => { if (sig(a) !== sig(b)) return false; const tb = tags(b.prompt); let n = 0; ta.forEach((t) => tb.has(t) && n++); const u = ta.size + tb.size - n; return u === 0 || n / u >= 0.85; });
+  return list.some((b) => { if (b.manual || sig(a) !== sig(b)) return false; const tb = tags(b.prompt); let n = 0; ta.forEach((t) => tb.has(t) && n++); const u = ta.size + tb.size - n; return u === 0 || n / u >= 0.85; });
 }
 
 /* ---------- 저장소: Firebase 설정이 없으면 이 브라우저(IndexedDB) ---------- */
@@ -306,10 +314,15 @@ function groups(kind) {
     return [...m.keys()].map((k) => mk(k, k || UNCAT, m.get(k)));
   }
   list.forEach((it) => put(it.ver, it));
-  return [...m.keys()].sort((a, b) => verNum(b) - verNum(a)).map((k) => mk(k, m.get(k)[0].model.replace(/\s+[0-9A-F]{8}$/i, ""), m.get(k)));
+  return [...m.keys()].sort((a, b) => verNum(b) - verNum(a)).map((k) => mk(k, m.get(k)[0].model.replace(/\s+[0-9A-F]{8}$/i, "") || k, m.get(k)));
 }
 const specs = (it) => [["모델", it.model], ["크기", it.w + "×" + it.h], ["Steps", it.steps], ["Scale", it.scale], ["CFG Rescale", it.rescale], ["Sampler", it.sampler + (it.sched ? " · " + it.sched : "")]];
-const specHtml = (it) => '<dl class="specs">' + specs(it).map(([k, v]) => "<div><dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd></div>").join("") + "</dl>";
+const dash = (v) => (v === "" || v == null ? "—" : v);
+const FIELDS = [["model", "모델", "예: NovelAI Diffusion V4.5"], ["steps", "Steps", ""], ["scale", "Scale", ""], ["rescale", "CFG Rescale", ""], ["sampler", "Sampler", "예: k_euler_ancestral"], ["sched", "Noise schedule", "예: karras"]];
+const specHtml = (it) => {
+  if (S.edit && S.edit.what === "specs" && String(S.edit.id) === String(it.id)) return '<div class="sform"><div class="sgrid">' + FIELDS.map(([f, label, ph]) => '<label><span>' + label + '</span><input class="sf" data-f="' + f + '" value="' + esc(S.edit.vals[f]) + '" placeholder="' + ph + '"' + (f === "steps" || f === "scale" || f === "rescale" ? ' inputmode="decimal"' : "") + ' autocomplete="off"></label>').join("") + '</div><div class="row"><button type="button" class="btn sm pri" data-act="specSave" data-id="' + esc(it.id) + '">저장</button><button type="button" class="btn sm" data-act="editCancel">취소</button></div></div>';
+  return '<dl class="specs">' + specs(it).map(([k, v]) => "<div><dt>" + esc(k) + "</dt><dd>" + esc(dash(v)) + "</dd></div>").join("") + "</dl>";
+};
 const cp = (id, what, label) => '<button type="button" class="btn sm" data-act="copy" data-id="' + esc(id) + '" data-what="' + what + '">' + label + "</button>";
 const blk = (it, what, title) => {
   const ed = S.edit && String(S.edit.id) === String(it.id) && S.edit.what === what, o = it["o_" + what], at = ' data-id="' + esc(it.id) + '" data-what="' + what + '"';
@@ -320,8 +333,8 @@ const mv = (it, d) => '<button type="button" class="btn sm" data-act="move" data
 const catSel = (it) => { const cs = catsOf(it); return '<details class="catbox" data-id="' + esc(it.id) + '"' + (S.catOpen === String(it.id) ? " open" : "") + '><summary class="btn sm" aria-label="' + it.no + '번 카테고리">' + (cs.length ? esc(cs.join(", ")) : "카테고리") + ' ▾</summary><div class="catmenu">' + S.cats.map((c, i) => '<label class="chk"><input type="checkbox" class="catChk" data-id="' + esc(it.id) + '" data-i="' + i + '"' + (cs.includes(c) ? " checked" : "") + "> " + esc(c) + "</label>").join("") + '<button type="button" class="btn sm" data-act="catNew" data-id="' + esc(it.id) + '">새 카테고리…</button></div></details>'; };
 const delBtn = (it) => '<button type="button" class="btn sm" data-act="del" data-id="' + esc(it.id) + '">삭제</button>';
 const ttl = (it) => (it.title ? '<strong class="ttl">' + esc(it.title) + "</strong>" : "");
-const edit = (it) => (S.canEdit ? '<button type="button" class="btn sm" data-act="title" data-id="' + esc(it.id) + '">' + (it.title ? "제목 수정" : "제목 붙이기") + "</button>" + catSel(it) + mv(it, -1) + mv(it, 1) + delBtn(it) : "");
-const tools = (it) => '<div class="row"><span class="no">' + it.no + "</span>" + ttl(it) + '<span class="grow"></span>' + cp(it.id, "all", "전체 복사") + edit(it) + "</div>";
+const edit = (it) => (S.canEdit ? '<button type="button" class="btn sm" data-act="specEdit" data-id="' + esc(it.id) + '">설정값 수정</button>' + '<button type="button" class="btn sm" data-act="title" data-id="' + esc(it.id) + '">' + (it.title ? "제목 수정" : "제목 붙이기") + "</button>" + catSel(it) + mv(it, -1) + mv(it, 1) + delBtn(it) : "");
+const tools = (it) => '<div class="row"><span class="no">' + it.no + "</span>" + ttl(it) + (it.manual ? '<span class="mod">직접 입력</span>' : "") + '<span class="grow"></span>' + cp(it.id, "all", "전체 복사") + edit(it) + "</div>";
 const detail = (it) => tools(it) + specHtml(it) + blk(it, "prompt", "긍정 프롬프트") + blk(it, "uc", "네거티브 프롬프트");
 const secHead = (g) => '<h2 class="sec">' + esc(g.title) + "<span>" + g.items.length + "장</span></h2>";
 function viewA(gs) { return gs.map((g) => secHead(g) + g.items.map((it) => '<article class="card"><img src="' + it.img + '" alt="' + it.no + '번 이미지" loading="lazy"><div class="body">' + detail(it) + "</div></article>").join("")).join(""); }
@@ -333,8 +346,8 @@ function viewB(gs) {
 function viewC(gs) {
   return gs.map((g) => secHead(g) + '<div class="tw"><table><thead><tr><th scope="col">번호</th><th scope="col">모델</th><th scope="col">크기</th><th scope="col">Steps</th><th scope="col">Scale</th><th scope="col">Rescale</th><th scope="col">Sampler</th><th scope="col">복사</th></tr></thead><tbody>' + g.items.map((it) => {
     const s = specs(it), open = S.open[it.id];
-    return '<tr class="r" data-act="toggle" data-id="' + esc(it.id) + '"><td><div class="row" style="flex-wrap:nowrap"><img class="mini" src="' + it.img + '" alt="" loading="lazy"><button type="button" class="btn sm" aria-expanded="' + !!open + '" aria-label="' + it.no + '번 펼치기">' + it.no + "</button>" + ttl(it) + "</div></td>" + s.map((x) => "<td>" + esc(x[1]) + "</td>").join("") + '<td><div class="row" style="flex-wrap:nowrap">' + cp(it.id, "prompt", "긍정") + cp(it.id, "uc", "네거티브") + cp(it.id, "all", "전체") + "</div></td></tr>" +
-      (open ? '<tr><td class="x" colspan="8"><div class="xw"><img src="' + it.img + '" alt="' + it.no + '번 이미지"><div>' + blk(it, "prompt", "긍정 프롬프트") + blk(it, "uc", "네거티브 프롬프트") + (S.canEdit ? '<div class="row">' + edit(it) + "</div>" : "") + "</div></div></td></tr>" : "");
+    return '<tr class="r" data-act="toggle" data-id="' + esc(it.id) + '"><td><div class="row" style="flex-wrap:nowrap"><img class="mini" src="' + it.img + '" alt="" loading="lazy"><button type="button" class="btn sm" aria-expanded="' + !!open + '" aria-label="' + it.no + '번 펼치기">' + it.no + "</button>" + ttl(it) + "</div></td>" + s.map((x) => "<td>" + esc(dash(x[1])) + "</td>").join("") + '<td><div class="row" style="flex-wrap:nowrap">' + cp(it.id, "prompt", "긍정") + cp(it.id, "uc", "네거티브") + cp(it.id, "all", "전체") + "</div></td></tr>" +
+      (open ? '<tr><td class="x" colspan="8"><div class="xw"><img src="' + it.img + '" alt="' + it.no + '번 이미지"><div>' + (S.edit && S.edit.what === "specs" && String(S.edit.id) === String(it.id) ? specHtml(it) : "") + blk(it, "prompt", "긍정 프롬프트") + blk(it, "uc", "네거티브 프롬프트") + (S.canEdit ? '<div class="row">' + edit(it) + "</div>" : "") + "</div></div></td></tr>" : "");
   }).join("") + "</tbody></table></div>").join("");
 }
 function optsHtml() {
@@ -348,7 +361,7 @@ function render() {
   if (S.view === "error") { app.innerHTML = '<div class="land"><h2>페이지를 열 수 없습니다.</h2><p>' + esc(S.err) + '</p><a class="btn" href="' + esc(location.pathname) + '">처음으로</a></div>'; return; }
   if (S.view === "land") {
     let mine = []; try { mine = JSON.parse(localStorage.getItem("nai-backup-pages") || "[]"); } catch (e) {}
-    app.innerHTML = '<header class="top"><h1><span class="mark" aria-hidden="true"></span>NAI 설정값 백업</h1></header><div class="land"><span class="chip">로그인 없이 · 링크로 공유</span><h2>NovelAI 설정값을 한 페이지에 모아 둡니다.</h2><p>메타데이터가 남아 있는 PNG를 올리면 모델, 크기, 스텝, 스케일, 리스케일, 샘플러, 프롬프트가 자동으로 정리됩니다. 로그인 없이 내 페이지를 만들고 링크로 다시 들어옵니다.</p><button type="button" class="btn pri" data-act="create">내 페이지 만들기</button>' + (S.busy ? '<p class="note">' + esc(S.busy) + "</p>" : "") + (mine.length ? "<p>이 브라우저에서 만든 페이지</p><ul>" + mine.map((m) => '<li><a href="?p=' + esc(m.id) + "#k=" + esc(m.key) + '">' + esc(m.id) + "</a></li>").join("") + "</ul>" : "") + "</div>";
+    app.innerHTML = '<header class="top"><h1><span class="mark" aria-hidden="true"></span>NAI 설정값 백업</h1></header><div class="land"><span class="chip">로그인 없이 · 링크로 공유</span><h2>NovelAI 설정값을 한 페이지에 모아 둡니다.</h2><p>NovelAI PNG를 올리면 모델, 크기, 스텝, 스케일, 샘플러, 프롬프트가 자동으로 정리됩니다. 다른 이미지는 올린 뒤 직접 적어 넣습니다. 로그인 없이 내 페이지를 만들고 링크로 다시 들어옵니다.</p><button type="button" class="btn pri" data-act="create">내 페이지 만들기</button>' + (S.busy ? '<p class="note">' + esc(S.busy) + "</p>" : "") + (mine.length ? "<p>이 브라우저에서 만든 페이지</p><ul>" + mine.map((m) => '<li><a href="?p=' + esc(m.id) + "#k=" + esc(m.key) + '">' + esc(m.id) + "</a></li>").join("") + "</ul>" : "") + "</div>";
     return;
   }
   const lock = !S.canEdit && S.lock != null ? S.lock : null, byCat = S.groupBy === "cat", tl = lock == null ? groups(byCat ? (S.cats.length ? "cat" : "all") : "ver") : [], tabbed = lock == null && (byCat ? S.cats.length > 0 : tl.length > 1), has = S.items.length > 0;
@@ -365,15 +378,15 @@ function render() {
   let h = '<header class="top"><h1><span class="mark" aria-hidden="true"></span>NAI 설정값 백업</h1><div class="acts">';
   if (CFG) h += '<button type="button" class="btn" data-act="link" data-v="view">보기 링크 복사</button>' + (S.canEdit ? '<button type="button" class="btn" data-act="link" data-v="edit">편집 링크 복사</button>' : "");
   if (CFG && tabbed && S.cats.includes(S.tab)) tabs += '<div class="row"><button type="button" class="btn sm" data-act="link" data-v="cat">‘' + esc(S.tab) + "’만 보는 링크 복사</button></div>";
-  if (S.canEdit) h += '<button type="button" class="btn" data-act="opts" aria-expanded="' + S.opts + '">옵션</button><button type="button" class="btn pri" data-act="pick">PNG 올리기</button>' + (S.opts ? optsHtml() : "");
+  if (S.canEdit) h += '<button type="button" class="btn" data-act="opts" aria-expanded="' + S.opts + '">옵션</button><button type="button" class="btn pri" data-act="pick">이미지 올리기</button>' + (S.opts ? optsHtml() : "");
   h += "</div></header>";
   if (!CFG) h += '<p class="note">이 브라우저에만 저장됩니다. 다른 기기에서는 보이지 않습니다.</p>';
   if (CFG && S.fresh) { const l = links(); h += '<div class="links"><strong>페이지가 만들어졌습니다. 편집 링크는 다시 찾을 수 없으니 지금 저장해 두세요.</strong><div class="row"><span style="width:64px">편집용</span><code>' + esc(l.edit) + '</code></div><div class="row"><span style="width:64px">보기용</span><code>' + esc(l.view) + "</code></div></div>"; }
   if (CFG && !S.canEdit) h += '<p class="note">' + (lock != null ? "‘" + esc(lock) + "’ 카테고리만 보는 링크로 열었습니다." : "보기 전용 링크로 열었습니다.") + "</p>";
-  if (S.canEdit) h += '<div class="drop' + (has ? " slim" : "") + '" data-act="pick" role="button" tabindex="0"><strong>여기를 눌러 PNG를 고르거나 끌어다 놓으세요</strong><span class="note">메타데이터가 남아 있는 NovelAI 이미지만 정리됩니다.</span>' + (S.busy ? '<span class="note">' + esc(S.busy) + "</span>" : "") + "</div>";
+  if (S.canEdit) h += '<div class="drop' + (has ? " slim" : "") + '" data-act="pick" role="button" tabindex="0"><strong>여기를 눌러 이미지를 고르거나 끌어다 놓으세요</strong><span class="note">NovelAI PNG는 설정값이 자동으로 채워지고, 다른 이미지는 직접 입력합니다.</span>' + (S.busy ? '<span class="note">' + esc(S.busy) + "</span>" : "") + "</div>";
   h += tabs;
   if (lock != null && !S.cats.includes(lock)) h += '<p class="note">이 카테고리는 이름이 바뀌었거나 없어졌습니다. 링크를 준 사람에게 새 링크를 받아 주세요.</p>';
-  else if ((has || lock != null) && !gs.length) h += '<p class="note">이 카테고리에는 아직 이미지가 없습니다.' + (S.canEdit ? " 여기서 PNG를 올리면 이 카테고리로 들어갑니다." : "") + "</p>";
+  else if ((has || lock != null) && !gs.length) h += '<p class="note">이 카테고리에는 아직 이미지가 없습니다.' + (S.canEdit ? " 여기서 이미지를 올리면 이 카테고리로 들어갑니다." : "") + "</p>";
   else if (has) h += S.layout === "B" ? viewB(gs) : S.layout === "C" ? viewC(gs) : viewA(gs);
   else if (!S.canEdit) h += '<p class="note">아직 올라온 이미지가 없습니다.</p>';
   app.innerHTML = h;
@@ -418,20 +431,19 @@ async function moveItem(id, d) {
 }
 async function handleFiles(files) {
   if (!S.canEdit || !files.length) return;
-  let added = 0, noMeta = 0, dup = 0, notPng = 0, fail = 0, n = 0;
+  let added = 0, manual = 0, dup = 0, notImg = 0, fail = 0, n = 0;
   for (const f of files) {
     S.busy = "정리하는 중입니다 (" + ++n + "/" + files.length + ")"; render();
     try {
       const r = await parseFile(f);
-      if (r.why === "png") { notPng++; continue; }
-      if (r.why === "meta") { noMeta++; continue; }
+      if (r.why) { notImg++; continue; }
       if (S.dedupe && isDup(r.item, S.items)) { dup++; continue; }
       if (S.groupBy === "cat" && S.cats.includes(S.tab)) r.item.cats = [S.tab];
-      r.item.id = await store.add(r.item); S.items.push(r.item); added++;
+      r.item.id = await store.add(r.item); S.items.push(r.item); added++; if (r.item.manual) manual++;
     } catch (e) { fail++; }
   }
   S.busy = ""; render();
-  toast([added + "장 추가", noMeta && "설정값 없음 " + noMeta + "장", dup && "겹침 " + dup + "장", notPng && "PNG 아님 " + notPng + "장", fail && "실패 " + fail + "장"].filter(Boolean).join(" · "));
+  toast([added + "장 추가", manual && "그중 직접 입력 " + manual + "장", dup && "겹침 " + dup + "장", notImg && "이미지 아님 " + notImg + "장", fail && "실패 " + fail + "장"].filter(Boolean).join(" · "));
 }
 async function copy(btn, text) {
   const label = btn.dataset.label || (btn.dataset.label = btn.textContent);
@@ -445,7 +457,7 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]");
   if (!b) { if (S.opts && !e.target.closest("#opts")) { S.opts = false; render(); } return; }
   const act = b.dataset.act, id = b.dataset.id, it = id != null ? numbered().find((i) => String(i.id) === id) : null;
-  if (act === "copy" && it) { e.stopPropagation(); const w = b.dataset.what; return copy(b, w === "all" ? (it.title ? it.title + "\n\n" : "") + specs(it).map(([k, v]) => k + ": " + v).join("\n") + "\n\n[긍정 프롬프트]\n" + it.prompt + "\n\n[네거티브 프롬프트]\n" + it.uc : it[w]); }
+  if (act === "copy" && it) { e.stopPropagation(); const w = b.dataset.what; return copy(b, w === "all" ? (it.title ? it.title + "\n\n" : "") + specs(it).filter((x) => x[1] !== "" && x[1] != null).map(([k, v]) => k + ": " + v).join("\n") + (it.prompt ? "\n\n[긍정 프롬프트]\n" + it.prompt : "") + (it.uc ? "\n\n[네거티브 프롬프트]\n" + it.uc : "") : it[w]); }
   if (act === "link") { const l = links(); return copy(b, l[b.dataset.v]); }
   if (act === "pick") return $("#file").click();
   if (act === "opts") { S.opts = !S.opts; return render(); }
@@ -453,6 +465,12 @@ document.addEventListener("click", async (e) => {
   if (act === "bg") { S.bg = b.dataset.v; render(); return saveSettings(); }
   if (act === "color") { S.color = b.dataset.v; render(); return saveSettings(); }
   if (act === "edit" && it) { e.stopPropagation(); S.edit = { id, what: b.dataset.what, val: it[b.dataset.what] || "" }; render(); const t = $("textarea.pe"); if (t) t.focus(); return; }
+  if (act === "specEdit" && it) { e.stopPropagation(); const vals = {}; FIELDS.forEach(([f]) => (vals[f] = it[f] == null ? "" : String(it[f]))); S.edit = { id, what: "specs", vals }; S.open[id] = true; render(); const t = $("input.sf"); if (t) t.focus(); return; }
+  if (act === "specSave" && it && S.edit) {
+    const v = S.edit.vals, num = (x) => { const t = String(x).trim().replace(",", "."); return t !== "" && isFinite(t) ? Number(t) : t; };
+    const patch = { model: v.model.trim().slice(0, 80), steps: num(v.steps), scale: num(v.scale), rescale: num(v.rescale), sampler: v.sampler.trim().slice(0, 60), sched: v.sched.trim().slice(0, 60) }; patch.ver = verOf(patch.model);
+    S.edit = null; await patchItem(raw(id), patch); return render();
+  }
   if (act === "editCancel") { S.edit = null; return render(); }
   if (act === "editOrig" && it && S.edit) { S.edit.val = it["o_" + b.dataset.what] || ""; render(); const t = $("textarea.pe"); if (t) t.focus(); return; }
   if (act === "editSave" && it && S.edit) { const w = b.dataset.what, v = S.edit.val.trim(), patch = { [w]: v }; if (it["o_" + w] == null) patch["o_" + w] = it[w] || ""; S.edit = null; await patchItem(raw(id), patch); return render(); }
@@ -478,7 +496,7 @@ document.addEventListener("click", async (e) => {
     catch (x) { S.busy = ""; S.view = "error"; S.err = "페이지를 만들지 못했습니다. Firebase 설정(익명 로그인, Firestore 규칙)을 확인해 주세요."; render(); }
   }
 });
-document.addEventListener("input", (e) => { if (S.edit && e.target.matches("textarea.pe")) S.edit.val = e.target.value; });
+document.addEventListener("input", (e) => { if (!S.edit) return; if (e.target.matches("textarea.pe")) S.edit.val = e.target.value; if (e.target.matches("input.sf")) S.edit.vals[e.target.dataset.f] = e.target.value; });
 document.addEventListener("change", (e) => {
   if (e.target.id === "file") { const f = [...e.target.files]; e.target.value = ""; handleFiles(f); }
   if (e.target.matches(".catChk")) { const n = S.cats[+e.target.dataset.i], on = e.target.checked; setCats(e.target.dataset.id, (cs) => (on ? [...cs, n] : cs.filter((c) => c !== n))); }

@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 페이지: 주소(id)를 아는 사람만 열 수 있고, 목록 조회는 막는다.
+    match /pages/{pageId} {
+      function isEditor() {
+        return request.auth != null
+          && exists(/databases/$(database)/documents/pages/$(pageId)/editors/$(request.auth.uid));
+      }
+
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['editHash', 'layout', 'color', 'dedupe', 'created'])
+        && request.resource.data.editHash is string
+        && request.resource.data.editHash.size() == 64;
+      allow update: if isEditor()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['layout', 'color', 'dedupe', 'cats', 'groupBy']);
+      allow delete: if false;
+
+      // 편집 링크의 열쇠(key)가 페이지의 editHash와 맞을 때만 편집자로 등록된다.
+      match /editors/{uid} {
+        allow read: if false;
+        allow create, update: if request.auth != null
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['key'])
+          && request.resource.data.key is string
+          && hashing.sha256(request.resource.data.key.toUtf8()).toHexString().lower()
+               == get(/databases/$(database)/documents/pages/$(pageId)).data.editHash;
+        allow delete: if false;
+      }
+
+      match /items/{itemId} {
+        allow read: if true;
+        allow create, update: if isEditor() && request.resource.data.size() <= 24;
+        allow delete: if isEditor();
+      }
+    }
+  }
+}

@@ -46,6 +46,9 @@ select.cat{font:inherit;font-size:12.5px;font-weight:600;color:var(--accent-ink)
 .drop.slim{flex-direction:row;flex-wrap:wrap;justify-content:center;padding:12px 16px;gap:12px}
 .drop strong{font-size:16px}
 .drop{cursor:pointer}
+.ttl{font-size:16px;font-weight:700;overflow-wrap:anywhere;min-width:0}
+td .ttl{font-size:13.5px;white-space:normal;max-width:180px}
+.th>span{overflow-wrap:anywhere}
 .tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;margin-bottom:-6px}
 .tabs .btn{flex:none;border-radius:999px;font-size:14px;padding:8px 16px}
 .tabs .btn span{margin-left:6px;font-size:12px;opacity:.7;font-variant-numeric:tabular-nums}
@@ -244,20 +247,21 @@ const blk = (it, what, title) => '<section class="blk"><div class="bh"><h3>' + t
 const mv = (it, d) => '<button type="button" class="btn sm" data-act="move" data-d="' + d + '" data-id="' + esc(it.id) + '" aria-label="' + it.no + "번 " + (d < 0 ? "앞으로" : "뒤로") + ' 옮기기"' + ((d < 0 ? it.first : it.last) ? " disabled" : "") + ">" + (d < 0 ? "↑" : "↓") + "</button>";
 const catSel = (it) => '<select class="cat" data-id="' + esc(it.id) + '" aria-label="' + it.no + '번 카테고리"><option value="">' + UNCAT + "</option>" + S.cats.map((c, i) => '<option value="' + i + '"' + (catOf(it) === c ? " selected" : "") + ">" + esc(c) + "</option>").join("") + '<option value="new">새 카테고리…</option></select>';
 const delBtn = (it) => '<button type="button" class="btn sm" data-act="del" data-id="' + esc(it.id) + '">삭제</button>';
-const edit = (it) => (S.canEdit ? catSel(it) + mv(it, -1) + mv(it, 1) + delBtn(it) : "");
-const tools = (it) => '<div class="row"><span class="no" style="font-size:18px">' + it.no + '</span><span class="grow"></span>' + cp(it.id, "all", "전체 복사") + edit(it) + "</div>";
+const ttl = (it) => (it.title ? '<strong class="ttl">' + esc(it.title) + "</strong>" : "");
+const edit = (it) => (S.canEdit ? '<button type="button" class="btn sm" data-act="title" data-id="' + esc(it.id) + '">' + (it.title ? "제목 수정" : "제목 붙이기") + "</button>" + catSel(it) + mv(it, -1) + mv(it, 1) + delBtn(it) : "");
+const tools = (it) => '<div class="row"><span class="no" style="font-size:18px">' + it.no + "</span>" + ttl(it) + '<span class="grow"></span>' + cp(it.id, "all", "전체 복사") + edit(it) + "</div>";
 const detail = (it) => tools(it) + specHtml(it) + blk(it, "prompt", "긍정 프롬프트") + blk(it, "uc", "네거티브 프롬프트");
 const secHead = (g) => '<h2 class="sec">' + esc(g.title) + "<span>" + g.items.length + "장</span></h2>";
 function viewA(gs) { return gs.map((g) => secHead(g) + g.items.map((it) => '<article class="card"><img src="' + it.img + '" alt="' + it.no + '번 이미지" loading="lazy"><div class="body">' + detail(it) + "</div></article>").join("")).join(""); }
 function viewB(gs) {
   const all = gs.flatMap((g) => g.items), cur = all.find((i) => String(i.id) === String(S.sel)) || all[0];
-  const grid = gs.map((g) => secHead(g) + '<div class="grid">' + g.items.map((it) => '<button type="button" class="th" data-act="sel" data-id="' + esc(it.id) + '" aria-pressed="' + (it === cur) + '"><img src="' + it.img + '" alt="' + it.no + '번 이미지" loading="lazy"><span class="no">' + it.no + "</span></button>").join("") + "</div>").join("");
+  const grid = gs.map((g) => secHead(g) + '<div class="grid">' + g.items.map((it) => '<button type="button" class="th" data-act="sel" data-id="' + esc(it.id) + '" aria-pressed="' + (it === cur) + '"><img src="' + it.img + '" alt="' + it.no + '번 이미지" loading="lazy"><span><span class="no">' + it.no + "</span>" + (it.title ? " " + esc(it.title) : "") + "</span></button>").join("") + "</div>").join("");
   return '<div class="gal"><div style="flex:999 1 420px;min-width:0;display:grid;gap:14px">' + grid + '</div><aside class="panel"><img src="' + cur.img + '" alt="' + cur.no + '번 이미지">' + detail(cur) + "</aside></div>";
 }
 function viewC(gs) {
   return gs.map((g) => secHead(g) + '<div class="tw"><table><thead><tr><th scope="col">번호</th><th scope="col">모델</th><th scope="col">크기</th><th scope="col">Steps</th><th scope="col">Scale</th><th scope="col">Rescale</th><th scope="col">Sampler</th><th scope="col">복사</th></tr></thead><tbody>' + g.items.map((it) => {
     const s = specs(it), open = S.open[it.id];
-    return '<tr class="r" data-act="toggle" data-id="' + esc(it.id) + '"><td><div class="row" style="flex-wrap:nowrap"><img class="mini" src="' + it.img + '" alt="" loading="lazy"><button type="button" class="btn sm" aria-expanded="' + !!open + '" aria-label="' + it.no + '번 펼치기">' + it.no + "</button></div></td>" + s.map((x) => "<td>" + esc(x[1]) + "</td>").join("") + '<td><div class="row" style="flex-wrap:nowrap">' + cp(it.id, "prompt", "긍정") + cp(it.id, "uc", "네거티브") + cp(it.id, "all", "전체") + "</div></td></tr>" +
+    return '<tr class="r" data-act="toggle" data-id="' + esc(it.id) + '"><td><div class="row" style="flex-wrap:nowrap"><img class="mini" src="' + it.img + '" alt="" loading="lazy"><button type="button" class="btn sm" aria-expanded="' + !!open + '" aria-label="' + it.no + '번 펼치기">' + it.no + "</button>" + ttl(it) + "</div></td>" + s.map((x) => "<td>" + esc(x[1]) + "</td>").join("") + '<td><div class="row" style="flex-wrap:nowrap">' + cp(it.id, "prompt", "긍정") + cp(it.id, "uc", "네거티브") + cp(it.id, "all", "전체") + "</div></td></tr>" +
       (open ? '<tr><td class="x" colspan="8"><div class="xw"><img src="' + it.img + '" alt="' + it.no + '번 이미지"><div>' + blk(it, "prompt", "긍정 프롬프트") + blk(it, "uc", "네거티브 프롬프트") + (S.canEdit ? '<div class="row">' + edit(it) + "</div>" : "") + "</div></div></td></tr>" : "");
   }).join("") + "</tbody></table></div>").join("");
 }
@@ -353,12 +357,13 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]");
   if (!b) { if (S.opts && !e.target.closest("#opts")) { S.opts = false; render(); } return; }
   const act = b.dataset.act, id = b.dataset.id, it = id != null ? groups().flatMap((g) => g.items).find((i) => String(i.id) === id) : null;
-  if (act === "copy" && it) { e.stopPropagation(); const w = b.dataset.what; return copy(b, w === "all" ? specs(it).map(([k, v]) => k + ": " + v).join("\n") + "\n\n[긍정 프롬프트]\n" + it.prompt + "\n\n[네거티브 프롬프트]\n" + it.uc : it[w]); }
+  if (act === "copy" && it) { e.stopPropagation(); const w = b.dataset.what; return copy(b, w === "all" ? (it.title ? it.title + "\n\n" : "") + specs(it).map(([k, v]) => k + ": " + v).join("\n") + "\n\n[긍정 프롬프트]\n" + it.prompt + "\n\n[네거티브 프롬프트]\n" + it.uc : it[w]); }
   if (act === "link") { const l = links(); return copy(b, l[b.dataset.v]); }
   if (act === "pick") return $("#file").click();
   if (act === "opts") { S.opts = !S.opts; return render(); }
   if (act === "layout") { S.layout = b.dataset.v; render(); return saveSettings(); }
   if (act === "color") { S.color = b.dataset.v; render(); return saveSettings(); }
+  if (act === "title" && it) { e.stopPropagation(); const v = prompt("제목 (비우면 지워집니다)", it.title || ""); if (v == null) return; await patchItem(raw(id), { title: v.trim().slice(0, 60) }); return render(); }
   if (act === "tab") { const i = +b.dataset.i; S.tab = i < 0 ? "\u0000all" : (groups()[i] || {}).key; S.sel = null; render(); const f = document.querySelector('.tabs [aria-pressed="true"]'); if (f) f.focus(); return; }
   if (act === "group") { S.groupBy = b.dataset.v; render(); return saveSettings(); }
   if (act === "move" && it) { e.stopPropagation(); return moveItem(id, +b.dataset.d); }

@@ -16,7 +16,7 @@ service cloud.firestore {
         && request.resource.data.editHash.size() == 64;
       allow update: if isEditor()
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['layout', 'color', 'dedupe', 'cats', 'groupBy']);
+             .hasOnly(['layout', 'color', 'dedupe', 'cats', 'groupBy', 'theme']);
       allow delete: if false;
 
       // 편집 링크의 열쇠(key)가 페이지의 editHash와 맞을 때만 편집자로 등록된다.

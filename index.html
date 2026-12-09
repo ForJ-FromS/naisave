@@ -49,6 +49,10 @@ main{max-width:1120px;margin:0 auto;padding:20px 16px 72px;display:grid;gap:18px
 .drop.slim{flex-direction:row;flex-wrap:wrap;justify-content:center;padding:12px 16px;gap:12px}
 .drop strong{font-size:16px}
 .drop{cursor:pointer}
+textarea.pe{display:block;width:100%;min-height:180px;border:0;border-top:1px solid var(--line);padding:10px 12px;font:13px/1.6 var(--mono);color:var(--ink);background:#fff;resize:vertical}
+.pea{padding:8px 12px;background:var(--soft)}
+.btn.sm.pri{color:var(--on-accent)}
+.mod{font-size:11.5px;font-weight:600;color:var(--sub);margin-left:6px}
 .ttl{font-size:16px;font-weight:700;overflow-wrap:anywhere;min-width:0}
 td .ttl{font-size:13.5px;white-space:normal;max-width:180px}
 .th>span{overflow-wrap:anywhere}
@@ -113,7 +117,7 @@ const CFG = window.FIREBASE_CONFIG || null;
 const FB = "https://www.gstatic.com/firebasejs/10.14.1/";
 const COLORS = ["#35639f", "#0c6b63", "#7a4fa3", "#b3475a", "#a8632a", "#3a3f48"];
 const LAYOUTS = [["A", "카드"], ["B", "갤러리"], ["C", "표"]];
-const S = { items: [], layout: "A", color: COLORS[0], dedupe: true, cats: [], groupBy: "ver", tab: null, lock: null, catOpen: null, vis: [], tabKeys: [], canEdit: false, pageId: null, editKey: null, sel: null, open: {}, opts: false, fresh: false, view: "load", busy: "", err: "" };
+const S = { items: [], layout: "A", color: COLORS[0], dedupe: true, cats: [], groupBy: "ver", tab: null, lock: null, catOpen: null, edit: null, vis: [], tabKeys: [], canEdit: false, pageId: null, editKey: null, sel: null, open: {}, opts: false, fresh: false, view: "load", busy: "", err: "" };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rand = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
@@ -254,7 +258,11 @@ function groups(kind) {
 const specs = (it) => [["모델", it.model], ["크기", it.w + "×" + it.h], ["Steps", it.steps], ["Scale", it.scale], ["CFG Rescale", it.rescale], ["Sampler", it.sampler + (it.sched ? " · " + it.sched : "")]];
 const specHtml = (it) => '<dl class="specs">' + specs(it).map(([k, v]) => "<div><dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd></div>").join("") + "</dl>";
 const cp = (id, what, label) => '<button type="button" class="btn sm" data-act="copy" data-id="' + esc(id) + '" data-what="' + what + '">' + label + "</button>";
-const blk = (it, what, title) => '<section class="blk"><div class="bh"><h3>' + title + "</h3>" + cp(it.id, what, "복사") + "</div><pre>" + esc(it[what]) + "</pre></section>";
+const blk = (it, what, title) => {
+  const ed = S.edit && String(S.edit.id) === String(it.id) && S.edit.what === what, o = it["o_" + what], at = ' data-id="' + esc(it.id) + '" data-what="' + what + '"';
+  return '<section class="blk"><div class="bh"><h3>' + title + (o != null && o !== it[what] ? ' <span class="mod">수정됨</span>' : "") + '</h3><span class="row">' + (S.canEdit && !ed ? '<button type="button" class="btn sm" data-act="edit"' + at + ">수정</button>" : "") + cp(it.id, what, "복사") + "</span></div>" +
+    (ed ? '<textarea class="pe" aria-label="' + title + ' 수정">' + esc(S.edit.val) + '</textarea><div class="row pea"><button type="button" class="btn sm pri" data-act="editSave"' + at + '>저장</button><button type="button" class="btn sm" data-act="editCancel">취소</button>' + (o != null && o !== S.edit.val ? '<button type="button" class="btn sm" data-act="editOrig"' + at + ">원본 불러오기</button>" : "") + "</div>" : "<pre>" + esc(it[what]) + "</pre>") + "</section>";
+};
 const mv = (it, d) => '<button type="button" class="btn sm" data-act="move" data-d="' + d + '" data-id="' + esc(it.id) + '" aria-label="' + it.no + "번 " + (d < 0 ? "앞으로" : "뒤로") + ' 옮기기"' + ((d < 0 ? it.first : it.last) ? " disabled" : "") + ">" + (d < 0 ? "↑" : "↓") + "</button>";
 const catSel = (it) => { const cs = catsOf(it); return '<details class="catbox" data-id="' + esc(it.id) + '"' + (S.catOpen === String(it.id) ? " open" : "") + '><summary class="btn sm" aria-label="' + it.no + '번 카테고리">' + (cs.length ? esc(cs.join(", ")) : "카테고리") + ' ▾</summary><div class="catmenu">' + S.cats.map((c, i) => '<label class="chk"><input type="checkbox" class="catChk" data-id="' + esc(it.id) + '" data-i="' + i + '"' + (cs.includes(c) ? " checked" : "") + "> " + esc(c) + "</label>").join("") + '<button type="button" class="btn sm" data-act="catNew" data-id="' + esc(it.id) + '">새 카테고리…</button></div></details>'; };
 const delBtn = (it) => '<button type="button" class="btn sm" data-act="del" data-id="' + esc(it.id) + '">삭제</button>';
@@ -380,6 +388,10 @@ document.addEventListener("click", async (e) => {
   if (act === "opts") { S.opts = !S.opts; return render(); }
   if (act === "layout") { S.layout = b.dataset.v; render(); return saveSettings(); }
   if (act === "color") { S.color = b.dataset.v; render(); return saveSettings(); }
+  if (act === "edit" && it) { e.stopPropagation(); S.edit = { id, what: b.dataset.what, val: it[b.dataset.what] || "" }; render(); const t = $("textarea.pe"); if (t) t.focus(); return; }
+  if (act === "editCancel") { S.edit = null; return render(); }
+  if (act === "editOrig" && it && S.edit) { S.edit.val = it["o_" + b.dataset.what] || ""; render(); const t = $("textarea.pe"); if (t) t.focus(); return; }
+  if (act === "editSave" && it && S.edit) { const w = b.dataset.what, v = S.edit.val.trim(), patch = { [w]: v }; if (it["o_" + w] == null) patch["o_" + w] = it[w] || ""; S.edit = null; await patchItem(raw(id), patch); return render(); }
   if (act === "title" && it) { e.stopPropagation(); const v = prompt("제목 (비우면 지워집니다)", it.title || ""); if (v == null) return; await patchItem(raw(id), { title: v.trim().slice(0, 60) }); return render(); }
   if (act === "tab") { const i = +b.dataset.i; S.tab = i < 0 ? ALL : S.tabKeys[i]; S.sel = null; render(); const f = document.querySelector('.tabs [aria-pressed="true"]'); if (f) f.focus(); return; }
   if (act === "group") { S.groupBy = b.dataset.v; render(); return saveSettings(); }
@@ -402,6 +414,7 @@ document.addEventListener("click", async (e) => {
     catch (x) { S.busy = ""; S.view = "error"; S.err = "페이지를 만들지 못했습니다. Firebase 설정(익명 로그인, Firestore 규칙)을 확인해 주세요."; render(); }
   }
 });
+document.addEventListener("input", (e) => { if (S.edit && e.target.matches("textarea.pe")) S.edit.val = e.target.value; });
 document.addEventListener("change", (e) => {
   if (e.target.id === "file") { const f = [...e.target.files]; e.target.value = ""; handleFiles(f); }
   if (e.target.matches(".catChk")) { const n = S.cats[+e.target.dataset.i], on = e.target.checked; setCats(e.target.dataset.id, (cs) => (on ? [...cs, n] : cs.filter((c) => c !== n))); }

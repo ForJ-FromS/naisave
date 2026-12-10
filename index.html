@@ -197,7 +197,7 @@ const COLORS = ["#0a0a0a", "#2f5fd0", "#0c7a6b", "#7a4fd0", "#d0457a", "#d9772b"
 const BGS = ["#fafafa", "#f5f1e8", "#edf1f6", "#f2edf7", "#ecf4ee", "#0d0d0e"];
 const OLD_DEFAULT = "#35639f"; /* 예전 기본색으로 저장된 페이지는 새 기본색으로 보여 준다 */
 const LAYOUTS = [["A", "카드"], ["B", "갤러리"], ["C", "표"]];
-const S = { items: [], layout: "A", color: COLORS[0], bg: BGS[0], dedupe: true, cats: [], groupBy: "ver", tab: null, lock: null, catOpen: null, edit: null, help: false, dups: false, pick: null, vis: [], tabKeys: [], canEdit: false, pageId: null, editKey: null, sel: null, open: {}, opts: false, fresh: false, view: "load", busy: "", err: "" };
+const S = { items: [], layout: "A", color: COLORS[0], bg: BGS[0], dedupe: true, cats: [], groupBy: "ver", tab: null, lock: null, catOpen: null, edit: null, help: false, dups: false, pick: null, take: false, took: null, vis: [], tabKeys: [], canEdit: false, pageId: null, editKey: null, sel: null, open: {}, opts: false, fresh: false, view: "load", busy: "", err: "" };
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const rand = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
@@ -310,6 +310,13 @@ const remote = {
     return { items: q.docs.map((d) => ({ ...d.data(), id: d.id })), settings: snap.data(), canEdit };
   },
   async add(it) { return (await this.col().add(it)).id; },
+  async copyTo(t, items) {
+    const uid = await this.signIn(), ref = this.db.collection("pages").doc(t.id);
+    await ref.collection("editors").doc(uid).set({ key: t.key });
+    const now = Date.now(); let n = 0;
+    for (const it of items) { const d = { ...it, created: now + n }; for (const k of ["id", "no", "first", "last", "order", "cat", "cats"]) delete d[k]; await ref.collection("items").add(d); n++; }
+    return n;
+  },
   async del(id) { return this.col().doc(id).delete(); },
   async update(id, patch) { return this.col().doc(id).update(patch); },
   async saveSettings(st) { return this.db.collection("pages").doc(S.pageId).update(st); }
@@ -372,7 +379,7 @@ function viewC(gs) {
   }).join("") + "</tbody></table></div>").join("");
 }
 function optsHtml() {
-  return '<div class="opts" id="opts"><div><h3>보기 방식</h3><div class="seg">' + LAYOUTS.map(([k, n]) => '<button type="button" class="btn" data-act="layout" data-v="' + k + '" aria-pressed="' + (S.layout === k) + '">' + n + "</button>").join("") + '</div></div><div><h3>묶는 기준</h3><div class="seg two">' + [["cat", "카테고리"], ["ver", "모델 버전"]].map(([k, n]) => '<button type="button" class="btn" data-act="group" data-v="' + k + '" aria-pressed="' + (S.groupBy === k) + '">' + n + "</button>").join("") + '</div></div><div><h3>카테고리</h3>' + (S.cats.length ? '<ul class="cats">' + S.cats.map((c, i) => "<li><span>" + esc(c) + '</span><button type="button" class="btn sm" data-act="catMove" data-d="-1" data-i="' + i + '" aria-label="' + esc(c) + ' 위로"' + (i === 0 ? " disabled" : "") + '>↑</button><button type="button" class="btn sm" data-act="catMove" data-d="1" data-i="' + i + '" aria-label="' + esc(c) + ' 아래로"' + (i === S.cats.length - 1 ? " disabled" : "") + '>↓</button><button type="button" class="btn sm" data-act="catRen" data-i="' + i + '">이름</button><button type="button" class="btn sm" data-act="catDel" data-i="' + i + '">삭제</button></li>').join("") + "</ul>" : "") + '<button type="button" class="btn sm" data-act="catAdd">카테고리 추가</button></div><div><h3>배경 색</h3><div class="sw">' + BGS.map((c) => '<button type="button" data-act="bg" data-v="' + c + '" aria-pressed="' + (S.bg === c) + '" aria-label="배경 색 ' + c + '" style="background:' + c + '"></button>').join("") + '<input type="color" id="bgPick" value="' + esc(S.bg) + '" aria-label="배경 색 직접 고르기"></div></div><div><h3>포인트 색</h3><div class="sw">' + COLORS.map((c) => '<button type="button" data-act="color" data-v="' + c + '" aria-pressed="' + (S.color === c) + '" aria-label="포인트 색 ' + c + '" style="background:' + c + '"></button>').join("") + '<input type="color" id="colorPick" value="' + esc(S.color) + '" aria-label="포인트 색 직접 고르기"></div></div><label class="chk" for="dedupe"><input type="checkbox" id="dedupe"' + (S.dedupe ? " checked" : "") + "> 설정값이 겹치는 이미지는 올릴 때 제외</label><div><button type='button' class='btn sm' data-act='dupOpen'>프롬프트·설정값이 같은 이미지 정리</button></div></div>";
+  return '<div class="opts" id="opts"><div><h3>보기 방식</h3><div class="seg">' + LAYOUTS.map(([k, n]) => '<button type="button" class="btn" data-act="layout" data-v="' + k + '" aria-pressed="' + (S.layout === k) + '">' + n + "</button>").join("") + '</div></div><div><h3>묶는 기준</h3><div class="seg two">' + [["cat", "카테고리"], ["ver", "모델 버전"]].map(([k, n]) => '<button type="button" class="btn" data-act="group" data-v="' + k + '" aria-pressed="' + (S.groupBy === k) + '">' + n + "</button>").join("") + '</div></div><div><h3>카테고리</h3>' + (S.cats.length ? '<ul class="cats">' + S.cats.map((c, i) => "<li><span>" + esc(c) + '</span><button type="button" class="btn sm" data-act="catMove" data-d="-1" data-i="' + i + '" aria-label="' + esc(c) + ' 위로"' + (i === 0 ? " disabled" : "") + '>↑</button><button type="button" class="btn sm" data-act="catMove" data-d="1" data-i="' + i + '" aria-label="' + esc(c) + ' 아래로"' + (i === S.cats.length - 1 ? " disabled" : "") + '>↓</button><button type="button" class="btn sm" data-act="catRen" data-i="' + i + '">이름</button><button type="button" class="btn sm" data-act="catDel" data-i="' + i + '">삭제</button></li>').join("") + "</ul>" : "") + '<button type="button" class="btn sm" data-act="catAdd">카테고리 추가</button></div><div><h3>배경 색</h3><div class="sw">' + BGS.map((c) => '<button type="button" data-act="bg" data-v="' + c + '" aria-pressed="' + (S.bg === c) + '" aria-label="배경 색 ' + c + '" style="background:' + c + '"></button>').join("") + '<input type="color" id="bgPick" value="' + esc(S.bg) + '" aria-label="배경 색 직접 고르기"></div></div><div><h3>포인트 색</h3><div class="sw">' + COLORS.map((c) => '<button type="button" data-act="color" data-v="' + c + '" aria-pressed="' + (S.color === c) + '" aria-label="포인트 색 ' + c + '" style="background:' + c + '"></button>').join("") + '<input type="color" id="colorPick" value="' + esc(S.color) + '" aria-label="포인트 색 직접 고르기"></div></div><label class="chk" for="dedupe"><input type="checkbox" id="dedupe"' + (S.dedupe ? " checked" : "") + "> 설정값이 겹치는 이미지는 올릴 때 제외</label>" + (CFG ? '<label class="chk" for="take"><input type="checkbox" id="take"' + (S.take ? " checked" : "") + "> 보기 링크로 온 사람이 자기 페이지로 가져가기 허용</label>" : "") + "<div><button type='button' class='btn sm' data-act='dupOpen'>프롬프트·설정값이 같은 이미지 정리</button></div></div>";
 }
 /* 프롬프트 단어가 85% 이상 같은 이미지끼리 묶는다(설정값이 달라도 묶음). 프롬프트가 빈 이미지는 뺀다 */
 function dupGroups() {
@@ -381,11 +388,12 @@ function dupGroups() {
   numbered().forEach((it) => { const p = norm(it.prompt), u = norm(it.uc); if (!p && !u) return; const k = [p, u].concat(["model", "w", "h", "steps", "scale", "rescale", "sampler", "sched"].map((f) => String(it[f] ?? "").trim().toLowerCase())).join("\u0001"); if (m.has(k)) m.get(k).items.push(it); else m.set(k, { items: [it] }); });
   return [...m.values()].filter((g) => g.items.length > 1);
 }
+function myPages() { try { return JSON.parse(localStorage.getItem("nai-backup-pages") || "[]").filter((m) => m && m.id && m.key && m.id !== S.pageId); } catch (e) { return []; } }
 function pickHtml(gs) {
   const n = S.pick.size, dis = n ? "" : " disabled";
-  return '<div class="row"><h2 class="sec">여러 장 고르기</h2><span class="grow"></span><button type="button" class="btn sm" data-act="pickAll">보이는 것 모두</button><button type="button" class="btn sm" data-act="pickNone">선택 해제</button><button type="button" class="btn" data-act="pickClose">닫기</button></div><p class="note">담을 이미지를 눌러 고른 뒤, 아래에서 카테고리를 누르세요. 탭을 넘겨도 고른 것은 유지됩니다.</p>' +
+  return '<div class="row"><h2 class="sec">여러 장 고르기</h2><span class="grow"></span><button type="button" class="btn sm" data-act="pickAll">보이는 것 모두</button><button type="button" class="btn sm" data-act="pickNone">선택 해제</button><button type="button" class="btn" data-act="pickClose">닫기</button></div><p class="note">' + (S.canEdit ? "담을 이미지를 눌러 고른 뒤, 아래에서 카테고리를 누르세요." : "가져갈 이미지를 눌러 고른 뒤, 아래에서 담을 곳을 누르세요.") + ' 탭을 넘겨도 고른 것은 유지됩니다.</p>' +
     (gs.length ? gs.map((g) => secHead(g) + '<div class="grid">' + g.items.map((it) => '<button type="button" class="th pk" data-act="pickT" data-id="' + esc(it.id) + '" aria-pressed="' + S.pick.has(String(it.id)) + '"><img src="' + it.img + '" alt="' + it.no + '번 이미지" loading="lazy"><span><span class="no">' + it.no + "</span>" + (it.title ? " " + esc(it.title) : "") + "</span><small>" + esc(catsOf(it).join(", ") || UNCAT) + "</small></button>").join("") + "</div>").join("") : '<p class="note">여기에는 이미지가 없습니다.</p>') +
-    '<div class="pickbar"><strong id="pickN">' + n + '장 고름</strong><div class="row">' + S.cats.map((c, i) => '<button type="button" class="btn sm pickGo" data-act="pickCat" data-i="' + i + '"' + dis + ">" + esc(c) + "에 담기</button>").join("") + '<button type="button" class="btn sm pickGo" data-act="pickCat" data-i="-1"' + dis + ">새 카테고리에 담기…</button></div></div>";
+    '<div class="pickbar"><strong id="pickN">' + n + '장 고름</strong><div class="row">' + (S.canEdit ? S.cats.map((c, i) => '<button type="button" class="btn sm pickGo" data-act="pickCat" data-i="' + i + '"' + dis + ">" + esc(c) + "에 담기</button>").join("") + '<button type="button" class="btn sm pickGo" data-act="pickCat" data-i="-1"' + dis + ">새 카테고리에 담기…</button>" : myPages().map((m, i, a) => '<button type="button" class="btn sm pickGo" data-act="takeGo" data-i="' + i + '"' + dis + ">내 페이지" + (a.length > 1 ? " " + (i + 1) : "") + "에 담기</button>").join("") + '<button type="button" class="btn sm pickGo" data-act="takeGo" data-i="-1"' + dis + ">새 페이지 만들어 담기</button>") + "</div></div>";
 }
 function dupHtml() {
   const gs = dupGroups();
@@ -396,13 +404,13 @@ function dupHtml() {
 const HELP_BTN = () => '<button type="button" class="btn ic" data-act="help" aria-expanded="' + S.help + '" aria-label="사용 가이드">?</button>';
 function helpHtml(editor) {
   const sec = (t, li) => "<div><h3>" + t + "</h3><ul>" + li.filter(Boolean).map((x) => "<li>" + x + "</li>").join("") + "</ul></div>";
-  if (!editor) return '<div class="opts help" id="help">' + sec("보는 법", ["위쪽 탭을 누르면 묶음별로 넘겨 볼 수 있습니다.", "<b>복사</b>는 그 프롬프트만, <b>전체 복사</b>는 설정값과 프롬프트를 한 번에 가져갑니다.", "이 링크로는 보기만 됩니다. 고치려면 주인의 편집 링크가 필요합니다."]) + sec("나도 만들기", ['<a href="' + esc(location.pathname) + '">첫 화면</a>에서 내 페이지를 새로 만들 수 있습니다.']) + "</div>";
+  if (!editor) return '<div class="opts help" id="help">' + sec("보는 법", ["위쪽 탭을 누르면 묶음별로 넘겨 볼 수 있습니다.", "<b>복사</b>는 그 프롬프트만, <b>전체 복사</b>는 설정값과 프롬프트를 한 번에 가져갑니다.", "이 링크로는 보기만 됩니다. 고치려면 주인의 편집 링크가 필요합니다.", "주인이 허용해 두었다면 <b>내 페이지로 가져가기</b>로 골라서 내 페이지에 담을 수 있습니다."]) + sec("나도 만들기", ['<a href="' + esc(location.pathname) + '">첫 화면</a>에서 내 페이지를 새로 만들 수 있습니다.']) + "</div>";
   return '<div class="opts help" id="help">' +
     sec("1. 올리기", ["점선 상자나 <b>이미지 올리기</b>를 눌러 고릅니다. PC에서는 끌어다 놓아도 됩니다. 여러 장을 한 번에 올릴 수 있습니다.", "NovelAI PNG는 설정값과 프롬프트가 자동으로 채워집니다.", "다른 이미지는 <b>직접 입력</b>으로 올라갑니다. <b>설정값 수정</b>과 프롬프트의 <b>수정</b>으로 적어 넣으세요.", "메신저로 주고받은 이미지나 캡처는 설정값이 지워져 있을 수 있습니다."]) +
     sec("2. 정리하기", ["<b>제목 붙이기</b>로 이름을 답니다.", "<b>카테고리</b>를 눌러 체크합니다. 한 이미지를 여러 카테고리에 넣을 수 있습니다.", "<b>여러 장 골라 카테고리에 담기</b>로 한꺼번에 골라 넣을 수도 있습니다.", "<b>↑ ↓</b>로 순서를 바꾸고, <b>삭제</b>는 두 번 눌러야 지워집니다.", "<b>옵션</b>의 <b>프롬프트·설정값이 같은 이미지 정리</b>로 긍정·부정 프롬프트와 설정값이 전부 똑같은 것을 한 번에 지울 수 있습니다."]) +
     sec("3. 고치고 가져가기", ["프롬프트의 <b>수정</b>으로 작태만 남기는 식으로 다듬을 수 있습니다. 원본은 따로 보관되어 <b>원본 불러오기</b>로 되돌립니다.", "<b>복사</b>는 그 프롬프트만, <b>전체 복사</b>는 설정값까지 한 번에 가져갑니다."]) +
     sec("4. 보기 바꾸기", ["<b>옵션</b>에서 카드·갤러리·표 보기, 묶는 기준(카테고리/모델 버전), 배경 색과 포인트 색을 고릅니다.", "여기서 정한 모습은 링크로 들어온 사람에게도 그대로 보입니다."]) +
-    (CFG ? sec("5. 공유하기", ["<b>보기 링크</b>를 받은 사람은 보기만 할 수 있습니다.", "<b>편집 링크</b>를 가진 사람은 누구나 고칠 수 있습니다. 본인만 보관하세요. 잃어버리면 다시 찾을 수 없습니다.", "카테고리 탭을 열면 그 카테고리만 보여 주는 링크를 복사할 수 있습니다. 카테고리 이름을 바꾸면 예전 링크는 끊깁니다."]) : sec("알아두기", ["정리한 내용은 이 브라우저에만 저장됩니다."])) + "</div>";
+    (CFG ? sec("5. 공유하기", ["<b>보기 링크</b>를 받은 사람은 보기만 할 수 있습니다.", "<b>옵션</b>에서 <b>가져가기 허용</b>을 켜면, 받은 사람이 이미지를 골라 자기 페이지로 담아 갈 수 있습니다.", "<b>편집 링크</b>를 가진 사람은 누구나 고칠 수 있습니다. 본인만 보관하세요. 잃어버리면 다시 찾을 수 없습니다.", "카테고리 탭을 열면 그 카테고리만 보여 주는 링크를 복사할 수 있습니다. 카테고리 이름을 바꾸면 예전 링크는 끊깁니다."]) : sec("알아두기", ["정리한 내용은 이 브라우저에만 저장됩니다."])) + "</div>";
 }
 const links = () => { const base = location.origin + location.pathname + "?p=" + S.pageId; const c = (n) => base + "&c=" + encodeURIComponent(n); return { view: S.lock && !S.canEdit ? c(S.lock) : base, edit: base + "#k=" + S.editKey, cat: c(S.tab) }; };
 function render() {
@@ -437,7 +445,9 @@ function render() {
   if (S.canEdit) h += '<div class="drop' + (has ? " slim" : "") + '" data-act="pick" role="button" tabindex="0"><strong>여기를 눌러 이미지를 고르거나 끌어다 놓으세요</strong><span class="note">NovelAI PNG는 설정값이 자동으로 채워지고, 다른 이미지는 직접 입력합니다.</span>' + (S.busy ? '<span class="note">' + esc(S.busy) + "</span>" : "") + "</div>";
   if (S.dups && S.canEdit) { app.classList.remove("tabbed"); app.innerHTML = h.slice(0, h.indexOf("</header>") + 9) + dupHtml(); return; }
   h += tabs;
-  if (S.pick && S.canEdit) { app.innerHTML = h + pickHtml(gs); return; }
+  if (S.took) h += '<div class="links"><strong>' + S.took.n + '장을 내 페이지에 담았습니다.</strong><div class="row"><a class="btn sm pri" href="?p=' + esc(S.took.id) + "#k=" + esc(S.took.key) + '">내 페이지 열기</a><button type="button" class="btn sm" data-act="tookClose">닫기</button></div></div>';
+  if (S.pick && (S.canEdit || S.take)) { app.innerHTML = h + pickHtml(gs); return; }
+  if (CFG && !S.canEdit && has && gs.length) h += S.take ? '<div class="row"><button type="button" class="btn sm" data-act="pickOpen">내 페이지로 가져가기</button></div>' : '<p class="note">이 페이지는 가져가기가 꺼져 있습니다. 내 페이지로 옮기고 싶으면 링크를 준 사람에게 옵션의 ‘가져가기 허용’을 켜 달라고 부탁하세요.</p>';
   if (S.canEdit && has) h += '<div class="row"><button type="button" class="btn sm" data-act="pickOpen">여러 장 골라 카테고리에 담기</button></div>';
   if (lock != null && !S.cats.includes(lock)) h += '<p class="note">이 카테고리는 이름이 바뀌었거나 없어졌습니다. 링크를 준 사람에게 새 링크를 받아 주세요.</p>';
   else if ((has || lock != null) && !gs.length) h += '<p class="note">이 카테고리에는 아직 이미지가 없습니다.' + (S.canEdit ? " 여기서 이미지를 올리면 이 카테고리로 들어갑니다." : "") + "</p>";
@@ -459,7 +469,7 @@ function applyTheme() {
 }
 async function saveSettings() {
   const st = { layout: S.layout, color: S.color, dedupe: S.dedupe, cats: S.cats, groupBy: S.groupBy };
-  try { await store.saveSettings({ ...st, theme: { bg: S.bg } }); }
+  try { await store.saveSettings({ ...st, theme: { bg: S.bg, take: S.take } }); }
   catch (e) { try { await store.saveSettings(st); toast("배경 설정은 저장하지 못했습니다. Firebase 규칙을 새로 게시해 주세요."); } catch (x) { toast("설정을 저장하지 못했습니다."); } }
 }
 const raw = (id) => S.items.find((i) => String(i.id) === String(id));
@@ -542,6 +552,17 @@ document.addEventListener("click", async (e) => {
   if (act === "toggle") { if (e.target.closest("[data-act=copy]")) return; S.open[id] = !S.open[id]; return render(); }
   if (act === "dupOpen") { S.dups = true; S.opts = false; render(); return scrollTo(0, 0); }
   if (act === "pickOpen") { S.pick = new Set(); S.opts = false; S.edit = null; return render(); }
+  if (act === "tookClose") { S.took = null; return render(); }
+  if (act === "takeGo" && S.pick && S.pick.size && S.take && !S.canEdit) {
+    if (S.busyTake) return; S.busyTake = true; document.querySelectorAll(".pickGo").forEach((x) => (x.disabled = true)); $("#pickN").textContent = "담는 중입니다…";
+    try {
+      let t = myPages()[+b.dataset.i];
+      if (!t) { t = await remote.create(); try { const m = JSON.parse(localStorage.getItem("nai-backup-pages") || "[]"); m.push(t); localStorage.setItem("nai-backup-pages", JSON.stringify(m)); } catch (x) {} }
+      const its = S.items.filter((x) => S.pick.has(String(x.id)));
+      S.took = { id: t.id, key: t.key, n: await remote.copyTo(t, its) }; S.pick = null; render(); scrollTo(0, 0);
+    } catch (err) { render(); toast("담지 못했습니다. 잠시 후 다시 시도해 주세요."); }
+    S.busyTake = false; return;
+  }
   if (act === "pickClose") { S.pick = null; return render(); }
   if (act === "pickT" && S.pick) { const on = !S.pick.has(id); on ? S.pick.add(id) : S.pick.delete(id); b.setAttribute("aria-pressed", on); $("#pickN").textContent = S.pick.size + "장 고름"; document.querySelectorAll(".pickGo").forEach((x) => (x.disabled = !S.pick.size)); return; }
   if (act === "pickAll" && S.pick) { S.vis.forEach((g) => g.items.forEach((x) => S.pick.add(String(x.id)))); return render(); }
@@ -576,6 +597,7 @@ document.addEventListener("input", (e) => { if (!S.edit) return; if (e.target.ma
 document.addEventListener("change", (e) => {
   if (e.target.id === "file") { const f = [...e.target.files]; e.target.value = ""; handleFiles(f); }
   if (e.target.matches(".catChk")) { const n = S.cats[+e.target.dataset.i], on = e.target.checked; setCats(e.target.dataset.id, (cs) => (on ? [...cs, n] : cs.filter((c) => c !== n))); }
+  if (e.target.id === "take") { S.take = e.target.checked; saveSettings(); }
   if (e.target.id === "dedupe") { S.dedupe = e.target.checked; saveSettings(); }
   if (e.target.id === "bgPick") { S.bg = e.target.value; render(); saveSettings(); }
   if (e.target.id === "colorPick") { S.color = e.target.value; render(); saveSettings(); }
@@ -590,7 +612,7 @@ document.addEventListener("drop", (e) => { if (!S.canEdit) return; e.preventDefa
 async function openPage() {
   const r = await store.load();
   S.items = r.items; S.canEdit = r.canEdit;
-  if (r.settings) { if (r.settings.layout) S.layout = r.settings.layout; if (r.settings.color && r.settings.color !== OLD_DEFAULT) S.color = r.settings.color; if (r.settings.dedupe != null) S.dedupe = r.settings.dedupe; if (r.settings.theme && r.settings.theme.bg) S.bg = r.settings.theme.bg; if (Array.isArray(r.settings.cats)) S.cats = r.settings.cats.map(String); if (r.settings.groupBy === "cat" || r.settings.groupBy === "ver") S.groupBy = r.settings.groupBy; }
+  if (r.settings) { if (r.settings.layout) S.layout = r.settings.layout; if (r.settings.color && r.settings.color !== OLD_DEFAULT) S.color = r.settings.color; if (r.settings.dedupe != null) S.dedupe = r.settings.dedupe; if (r.settings.theme && r.settings.theme.bg) S.bg = r.settings.theme.bg; S.take = !!(r.settings.theme && r.settings.theme.take); if (Array.isArray(r.settings.cats)) S.cats = r.settings.cats.map(String); if (r.settings.groupBy === "cat" || r.settings.groupBy === "ver") S.groupBy = r.settings.groupBy; }
   S.view = "page"; render();
 }
 (async function start() {
